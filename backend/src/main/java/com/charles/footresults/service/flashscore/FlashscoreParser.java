@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
 public final class FlashscoreParser {
 
     private static final Pattern EVENT_START = Pattern.compile("~AA÷");
-    private static final Pattern ROUND_NUMBER = Pattern.compile("(?i)^journ(?:é|e)e\\s+(\\d+)$");
+    private static final Pattern ROUND_NUMBER =
+            Pattern.compile("^journ(?:é|e)e\\s+(\\d+)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private FlashscoreParser() {}
 

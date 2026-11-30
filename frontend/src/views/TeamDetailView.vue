@@ -32,16 +32,17 @@
         </div>
         <div v-if="profile.form.length" class="hero-stat">
           <ul class="form-chips" aria-label="Forme, du plus récent au plus ancien">
-            <li
-              v-for="f in profile.form"
-              :key="f.matchId"
-              class="form-chip"
-              :class="`form-${f.result}`"
-              tabindex="0"
-              :data-tip="formTooltip(f, profile.team.name)"
-              :aria-label="formTooltip(f, profile.team.name)"
-            >
-              <span aria-hidden="true">{{ FORM_ICONS[f.result] }}</span>
+            <li v-for="f in profile.form" :key="f.matchId">
+              <!-- Bouton : l'info-bulle s'ouvre aussi au clavier et au toucher (focus). -->
+              <button
+                type="button"
+                class="form-chip"
+                :class="`form-${f.result}`"
+                :data-tip="formTooltip(f, profile.team.name)"
+                :aria-label="formTooltip(f, profile.team.name)"
+              >
+                <span aria-hidden="true">{{ FORM_ICONS[f.result] }}</span>
+              </button>
             </li>
           </ul>
           <span class="hero-stat-label">
@@ -153,7 +154,10 @@ onMounted(load)
   justify-content: center;
   width: 28px;
   height: 28px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
+  font: inherit;
   font-weight: 800;
   color: #fff;
   cursor: default;
@@ -187,7 +191,7 @@ onMounted(load)
   z-index: 10;
 }
 
-.form-chip:first-child::after {
+.form-chips li:first-child .form-chip::after {
   left: 0;
   transform: none;
 }
