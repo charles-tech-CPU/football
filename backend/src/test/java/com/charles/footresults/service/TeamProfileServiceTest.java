@@ -76,7 +76,20 @@ class TeamProfileServiceTest {
 
         TeamProfileDto profile = teamProfileService.profile(1L);
 
-        assertThat(profile.form()).containsExactly("W", "W", "L", "W", "W");
+        assertThat(profile.form())
+                .extracting(TeamProfileDto.FormMatch::result)
+                .containsExactly("W", "W", "L", "W", "W");
+        // Le plus recent : PSG - OM 1-0 a domicile ; le 4e : OM - PSG 0-2 (LDC) a l'exterieur.
+        TeamProfileDto.FormMatch last = profile.form().get(0);
+        assertThat(last.goalsFor()).isEqualTo(1);
+        assertThat(last.goalsAgainst()).isZero();
+        assertThat(last.home()).isTrue();
+        assertThat(last.opponentName()).isEqualTo("OM");
+        TeamProfileDto.FormMatch away = profile.form().get(3);
+        assertThat(away.goalsFor()).isEqualTo(2);
+        assertThat(away.goalsAgainst()).isZero();
+        assertThat(away.home()).isFalse();
+        assertThat(away.date()).isEqualTo(date(12));
         assertThat(profile.streak()).isEqualTo(new TeamProfileDto.Streak("W", 2, 2));
         assertThat(profile.recentMatches()).hasSize(6);
         assertThat(profile.recentMatches().get(0).date()).isEqualTo(date(25));

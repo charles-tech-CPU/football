@@ -50,6 +50,19 @@ export default {
   deleteRivalry: (id) => api.delete(`/rivalries/${id}`),
   swapHomeAway: (id, reverseMatchIds) => api.post(`/matches/${id}/swap`, { reverseMatchIds }).then(r => r.data),
 
+  // Pronostics maison (Elo) des matchs de championnat, et leur taux de reussite.
+  getPredictions: (competitionIds) =>
+    api.get('/predictions', { params: { competitionIds: competitionIds.join(',') } }).then(r => r.data),
+  getPredictionAccuracy: () => api.get('/predictions/accuracy').then(r => r.data),
+
+  // Import FlashScore : etat (dernier import, journal, propositions) lu en base, jamais sur FlashScore.
+  getFlashscoreStatus: () => api.get('/flashscore').then(r => r.data),
+  runFlashscoreImport: () => api.post('/flashscore/run').then(r => r.data),
+  applyFlashscoreProposal: (id) => api.post(`/flashscore/proposals/${id}/apply`),
+  rejectFlashscoreProposal: (id) => api.post(`/flashscore/proposals/${id}/reject`),
+  applyAllFlashscoreProposals: () => api.post('/flashscore/proposals/apply-all').then(r => r.data),
+  linkFlashscoreTeam: (payload) => api.post('/flashscore/team-links', payload),
+
   getStandings: (competitionId, round) =>
     api.get('/standings', { params: { competitionId, round } }).then(r => r.data),
   getProjectedStandings: (competitionId) =>

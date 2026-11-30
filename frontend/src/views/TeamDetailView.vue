@@ -31,10 +31,24 @@
           <span class="hero-stat-label">{{ streakLabel(profile.streak) }}</span>
         </div>
         <div v-if="profile.form.length" class="hero-stat">
-          <span class="form-chips" :aria-label="`Forme : ${profile.form.join(' ')}`">
-            <span v-for="(r, i) in profile.form" :key="i" class="form-chip" :class="`form-${r}`">{{ RESULT_LETTERS[r] }}</span>
+          <ul class="form-chips" aria-label="Forme, du plus récent au plus ancien">
+            <li
+              v-for="f in profile.form"
+              :key="f.matchId"
+              class="form-chip"
+              :class="`form-${f.result}`"
+              tabindex="0"
+              :data-tip="formTooltip(f, profile.team.name)"
+              :aria-label="formTooltip(f, profile.team.name)"
+            >
+              <span aria-hidden="true">{{ FORM_ICONS[f.result] }}</span>
+            </li>
+          </ul>
+          <span class="hero-stat-label">
+            Forme : {{ profile.form.length }} derniers matchs (le plus récent à gauche)
+            · {{ formGoals.goalsFor }} but{{ formGoals.goalsFor > 1 ? 's' : '' }} marqué{{ formGoals.goalsFor > 1 ? 's' : '' }},
+            {{ formGoals.goalsAgainst }} encaissé{{ formGoals.goalsAgainst > 1 ? 's' : '' }}
           </span>
-          <span class="hero-stat-label">{{ profile.form.length }} derniers matchs (le plus récent à gauche)</span>
         </div>
       </div>
     </section>
@@ -62,7 +76,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
@@ -71,16 +85,16 @@ import RankMove from '../components/RankMove.vue'
 import TeamMatchList from '../components/TeamMatchList.vue'
 import UefaHistoryChart from '../components/UefaHistoryChart.vue'
 import { formatRank } from '../utils/ranking'
+import { FORM_ICONS, formTooltip, formTotals } from '../utils/teamForm.js'
 
 const props = defineProps({
   id: { type: [String, Number], required: true }
 })
 
-const RESULT_LETTERS = { W: 'V', D: 'N', L: 'D' }
-
 const profile = ref(null)
 const history = ref([])
 const error = ref('')
+const formGoals = computed(() => formTotals(profile.value?.form ?? []))
 
 function formatNumber(v) {
   if (v == null) return '—'
@@ -126,19 +140,61 @@ onMounted(load)
 
 .form-chips {
   display: flex;
-  gap: 4px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
 }
 
 .form-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   font-weight: 800;
   color: #fff;
+  cursor: default;
+}
+
+.form-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Info-bulle : au survol, ou au toucher / clavier (focus). */
+.form-chip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--pitch-900);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 10;
+}
+
+.form-chip:first-child::after {
+  left: 0;
+  transform: none;
+}
+
+.form-chip:hover::after,
+.form-chip:focus::after {
+  opacity: 1;
 }
 
 .form-W {

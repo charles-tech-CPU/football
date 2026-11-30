@@ -89,12 +89,15 @@
 
   <p v-if="!groupCards.length && !otherRounds.length && !hideOtherRounds" class="empty-state">Aucun résultat pour l'instant dans cette compétition.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
+import StandingsImpact from './StandingsImpact.vue'
+import { useStandingsImpact } from '../composables/useStandingsImpact.js'
 import { isPlayed } from '../utils/matchEdit.js'
 
 // Resultats d'une competition de selections nationales : une carte par groupe avec la grille
@@ -113,6 +116,8 @@ const props = defineProps({
 const emit = defineEmits(['saved'])
 
 const error = ref('')
+// Encart "impact au classement" apres chaque score valide.
+const { impact, track, dismissImpact } = useStandingsImpact()
 const editing = ref(null)
 const editScore1 = ref(null)
 const editScore2 = ref(null)
@@ -243,7 +248,7 @@ async function confirmEdit() {
   const m = editing.value
   error.value = ''
   try {
-    await api.updateMatch(m.id, {
+    await track([m], () => api.updateMatch(m.id, {
       competitionId: m.competitionId,
       roundLabel: m.roundLabel,
       date: m.date,
@@ -254,7 +259,7 @@ async function confirmEdit() {
       score2: editScore2.value,
       penaltyScore1: m.penaltyScore1,
       penaltyScore2: m.penaltyScore2
-    })
+    }))
     editing.value = null
     emit('saved')
   } catch (e) {

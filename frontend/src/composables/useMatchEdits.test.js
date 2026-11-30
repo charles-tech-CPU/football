@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import api from '../services/api'
 import { useMatchEdits } from './useMatchEdits.js'
 
-vi.mock('../services/api', () => ({ default: { updateMatch: vi.fn() } }))
+vi.mock('../services/api', () => ({ default: { updateMatch: vi.fn(), getStandings: vi.fn() } }))
 
 const MATCH = {
   id: 7,
@@ -35,6 +35,7 @@ describe('useMatchEdits', () => {
     confirm = vi.fn(() => true)
     vi.stubGlobal('window', { confirm })
     vi.mocked(api.updateMatch).mockReset().mockResolvedValue({})
+    vi.mocked(api.getStandings).mockReset().mockResolvedValue([])
     state = useMatchEdits({ teams, reload })
     state.resetEdits([MATCH])
   })
@@ -179,6 +180,29 @@ describe('useMatchEdits', () => {
       expect(state.error.value).toContain('1 match(s) enregistré(s) sur 2')
       expect(reload).not.toHaveBeenCalled()
       expect(state.edits[8].score1).toBe(2)
+    })
+    it("un seul bilan d'impact au classement pour tout le lot", async () => {
+      const league = { competitionType: 'LEAGUE', competitionName: 'Ligue 1' }
+      state.resetEdits([{ ...MATCH, ...league }, { ...OTHER, ...league }])
+      const row = (teamId, teamName, points) => ({ teamId, teamName, points, played: 5, group: null })
+      vi.mocked(api.getStandings)
+        .mockResolvedValueOnce([row(2, 'OM', 9), row(1, 'PSG', 7), row(3, 'Lens', 4)])
+        .mockResolvedValueOnce([row(1, 'PSG', 10), row(2, 'OM', 10), row(3, 'Lens', 4)])
+      Object.assign(state.edits[7], { score1: 1, score2: 0 })
+      Object.assign(state.edits[8], { score1: 1, score2: 1 })
+
+      await state.saveAll()
+
+      expect(api.getStandings).toHaveBeenCalledTimes(2)
+      expect(state.impact.value).toHaveLength(1)
+      expect(state.impact.value[0].teams).toEqual([
+        expect.objectContaining({ teamName: 'PSG', rankBefore: 2, rankAfter: 1, pointsBefore: 7, pointsAfter: 10 }),
+        expect.objectContaining({ teamName: 'OM', rankBefore: 1, rankAfter: 2, pointsBefore: 9, pointsAfter: 10 }),
+        expect.objectContaining({ teamName: 'Lens', rankBefore: 3, rankAfter: 3 })
+      ])
+
+      state.dismissImpact()
+      expect(state.impact.value).toEqual([])
     })
   })
 })

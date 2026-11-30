@@ -1,6 +1,7 @@
 package com.charles.footresults.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /** Fiche club : situation actuelle et matchs, toutes competitions confondues (cf. TeamProfileService). */
@@ -10,8 +11,8 @@ public record TeamProfileDto(
         LeagueStanding league,
         /** Ligne du classement UEFA des clubs (rangs recalcules) ; null si le club n'y figure pas. */
         UefaStanding uefa,
-        /** Resultats des derniers matchs joues, du plus recent au plus ancien : "W", "D" ou "L". */
-        List<String> form,
+        /** Derniers matchs joues (forme), du plus recent au plus ancien. */
+        List<FormMatch> form,
         /** Serie en cours ; null si aucun match joue. */
         Streak streak,
         List<MatchDto> recentMatches,
@@ -27,6 +28,24 @@ public record TeamProfileDto(
             int points,
             int goalsFor,
             int goalsAgainst) {}
+
+    /**
+     * Un match de la forme, du point de vue du club : result "W", "D" ou "L" (tirs au but non
+     * comptes), buts marques / encaisses, adversaire et contexte pour l'info-bulle.
+     * penaltiesFor/Against : seance de tirs au but eventuelle, null sinon.
+     */
+    public record FormMatch(
+            Long matchId,
+            String result,
+            int goalsFor,
+            int goalsAgainst,
+            Integer penaltiesFor,
+            Integer penaltiesAgainst,
+            Long opponentId,
+            String opponentName,
+            boolean home,
+            LocalDate date,
+            String competitionName) {}
 
     public record UefaStanding(
             Long rankingId, int rank, Integer startRank, BigDecimal total, BigDecimal points2027, String currentCup) {}

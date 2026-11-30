@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import api from '../services/api'
+import { useStandingsImpact } from './useStandingsImpact.js'
 import { deleteConfirmMessage, editFromMatch, matchPayload, penaltiesNeeded, rowClassFor, teamChangeLines } from '../utils/matchEdit.js'
 
 // Etat d'edition en ligne d'une liste de matchs : valeurs editees par match, message d'erreur,
@@ -13,6 +14,8 @@ export function useMatchEdits({ teams, reload }) {
   const error = ref('')
   const saving = ref(false)
   const today = new Date().toISOString().slice(0, 10)
+  // Encart "impact au classement" affiche apres chaque validation (cf. useStandingsImpact).
+  const { impact, track, dismissImpact } = useStandingsImpact()
   // Matchs affiches et valeurs de depart de leur edition, pour reperer les lignes modifiees.
   const matchesById = new Map()
   const initial = {}
@@ -58,6 +61,11 @@ export function useMatchEdits({ teams, reload }) {
     return `${match.team1Name} – ${match.team2Name} : égalité, saisis les tirs au but (avec un vainqueur).`
   }
 
+  // Match tel qu'il sera enregistre (les equipes ont pu etre changees dans la saisie).
+  function asSaved(match, edit) {
+    return { ...match, team1Id: edit.team1Id ?? match.team1Id, team2Id: edit.team2Id ?? match.team2Id }
+  }
+
   async function saveMatch(match) {
     error.value = ''
     const edit = edits[match.id]
@@ -72,7 +80,7 @@ export function useMatchEdits({ teams, reload }) {
       return
     }
     try {
-      await api.updateMatch(match.id, matchPayload(match, edit))
+      await track([asSaved(match, edit)], () => api.updateMatch(match.id, matchPayload(match, edit)))
       await reload()
     } catch (e) {
       error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du match."
@@ -112,21 +120,46 @@ export function useMatchEdits({ teams, reload }) {
       return
     }
     saving.value = true
-    let saved = 0
+    let failure = null
+    const saved = []
     try {
-      for (const m of toSave) {
-        await api.updateMatch(m.id, matchPayload(m, edits[m.id]))
-        saved++
-      }
-    } catch (e) {
-      const reason = e.response?.data?.error ?? "erreur lors de l'enregistrement"
-      error.value = `${saved} match(s) enregistré(s) sur ${toSave.length}, puis : ${reason}`
-      return
+      // Un seul bilan cumule pour tout le lot (matchs effectivement enregistres).
+      await track(toSave.map(m => asSaved(m, edits[m.id])), async () => {
+        for (const m of toSave) {
+          try {
+            await api.updateMatch(m.id, matchPayload(m, edits[m.id]))
+          } catch (e) {
+            failure = e
+            break
+          }
+          saved.push(asSaved(m, edits[m.id]))
+        }
+        return saved
+      })
     } finally {
       saving.value = false
+    }
+    if (failure) {
+      const reason = failure.response?.data?.error ?? "erreur lors de l'enregistrement"
+      error.value = `${saved.length} match(s) enregistré(s) sur ${toSave.length}, puis : ${reason}`
+      return
     }
     await reload()
   }
 
-  return { edits, error, saving, resetEdits, isDirty, dirtyMatches, rowClass, confirmTeamChange, saveMatch, saveAll, deleteMatch }
+  return {
+    edits,
+    error,
+    saving,
+    resetEdits,
+    isDirty,
+    dirtyMatches,
+    rowClass,
+    confirmTeamChange,
+    saveMatch,
+    saveAll,
+    deleteMatch,
+    impact,
+    dismissImpact
+  }
 }

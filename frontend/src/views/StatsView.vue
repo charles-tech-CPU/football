@@ -39,9 +39,11 @@
     <button class="tab-btn" :class="{ active: activeTab === 'competition' }" @click="activeTab = 'competition'">Par compétition</button>
     <button class="tab-btn" :class="{ active: activeTab === 'championnats' }" @click="activeTab = 'championnats'">Tous les championnats</button>
     <button class="tab-btn" :class="{ active: activeTab === 'palmares' }" @click="activeTab = 'palmares'">Palmarès</button>
+    <button class="tab-btn" :class="{ active: activeTab === 'pronostics' }" @click="activeTab = 'pronostics'">Pronostics</button>
   </div>
 
   <PalmaresPanel v-if="activeTab === 'palmares'" />
+  <PredictionAccuracy v-else-if="activeTab === 'pronostics'" />
 
   <template v-else>
     <div v-if="activeTab === 'championnats'" class="tab-bar sub-tab-bar" aria-label="Championnats">
@@ -119,6 +121,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import PalmaresPanel from '../components/PalmaresPanel.vue'
+import PredictionAccuracy from '../components/PredictionAccuracy.vue'
 import StatsTeamList from '../components/StatsTeamList.vue'
 import StatsMatchList from '../components/StatsMatchList.vue'
 import { LEAGUE_GROUPS, groupCountries } from '../utils/leagueGroups'

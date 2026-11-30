@@ -14,6 +14,7 @@ import ArchivesView from '../views/ArchivesView.vue'
 import InternationalCalendarView from '../views/InternationalCalendarView.vue'
 import InternationalStandingsView from '../views/InternationalStandingsView.vue'
 import InternationalRankingView from '../views/InternationalRankingView.vue'
+import FlashscoreView from '../views/FlashscoreView.vue'
 
 const routes = [
   { path: '/', name: 'competitions', component: CompetitionsView },
@@ -30,6 +31,7 @@ const routes = [
   { path: '/statistiques', name: 'stats', component: StatsView },
   { path: '/calendrier', name: 'calendar', component: CalendarView },
   { path: '/reportes-suspendus', name: 'postponed', component: PostponedMatchesView },
+  { path: '/flashscore', name: 'flashscore', component: FlashscoreView },
   { path: '/classement-uefa', name: 'uefa-rankings', component: UefaRankingsView },
   { path: '/qualifies-europe', name: 'european-slots', component: EuropeanSlotsView },
   { path: '/archives', name: 'archives', component: ArchivesView },

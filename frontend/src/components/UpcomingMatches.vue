@@ -14,6 +14,7 @@
         <th></th>
         <th></th>
         <th>Équipe 2</th>
+        <th>Pronostic</th>
         <th>Statut</th>
         <th></th>
       </tr>
@@ -35,6 +36,7 @@
             <TeamSelect v-model="edits[m.id].team2Id" :teams="sortedTeams" aria-label="Équipe extérieur" />
           </span>
         </td>
+        <td><PredictionBadge :prediction="predictions[m.id]" :team1-name="m.team1Name" :team2-name="m.team2Name" /></td>
         <td>
           <MatchStatusSelect
             v-model="edits[m.id].status"
@@ -58,6 +60,7 @@
   </div>
   <p v-else-if="loaded" class="empty-state">Tous les matchs de cette compétition ont été joués.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -69,6 +72,9 @@ import MatchScoreCells from './MatchScoreCells.vue'
 import MatchStatusSelect from './MatchStatusSelect.vue'
 import { useMatchEdits } from '../composables/useMatchEdits'
 import TeamSelect from './TeamSelect.vue'
+import StandingsImpact from './StandingsImpact.vue'
+import PredictionBadge from './PredictionBadge.vue'
+import { usePredictions } from '../composables/usePredictions.js'
 import SwapHomeButton from './SwapHomeButton.vue'
 import { isDecided } from '../utils/matchEdit.js'
 
@@ -101,7 +107,10 @@ const upcoming = computed(() => {
   return list
 })
 
-const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, saveAll, deleteMatch } = useMatchEdits({
+// Pronostics maison (championnat uniquement).
+const { predictions, loadPredictions } = usePredictions()
+
+const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, saveAll, deleteMatch, impact, dismissImpact } = useMatchEdits({
   teams,
   reload: load
 })
@@ -117,6 +126,7 @@ async function load() {
   teams.value = teamList
   resetEdits(matches.value)
   loaded.value = true
+  void loadPredictions(matches.value)
 }
 
 watch(() => props.competitionId, load)

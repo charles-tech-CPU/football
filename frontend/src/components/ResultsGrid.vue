@@ -192,6 +192,7 @@
   </div>
 
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -201,6 +202,8 @@ import TeamLogo from './TeamLogo.vue'
 import FlagIcon from './FlagIcon.vue'
 import { compareByRoundThenDate, roundNumber } from '../utils/rounds.js'
 import TeamSelect from './TeamSelect.vue'
+import StandingsImpact from './StandingsImpact.vue'
+import { useStandingsImpact } from '../composables/useStandingsImpact.js'
 
 const props = defineProps({
   competitionId: { type: [String, Number], required: true },
@@ -245,6 +248,8 @@ const rawMatches = ref([])
 const standings = ref([])
 const teams = ref([])
 const error = ref('')
+// Encart "impact au classement" apres chaque score valide.
+const { impact, track, dismissImpact } = useStandingsImpact()
 const editingKey = ref(null)
 const editScore1 = ref(null)
 const editScore2 = ref(null)
@@ -395,7 +400,7 @@ async function confirmMiniEdit() {
   const score2 = miniSwapped.value ? editScore1.value : editScore2.value
   error.value = ''
   try {
-    await api.updateMatch(m.id, {
+    await track([m], () => api.updateMatch(m.id, {
       competitionId: m.competitionId,
       roundLabel: m.roundLabel,
       date: m.date,
@@ -404,7 +409,7 @@ async function confirmMiniEdit() {
       team2Id: m.team2Id,
       score1,
       score2
-    })
+    }))
     miniEditingKey.value = null
     await load()
   } catch (e) {
@@ -580,7 +585,7 @@ async function confirmEdit() {
   const m = editingMatch.value
   error.value = ''
   try {
-    await api.updateMatch(m.id, {
+    await track([m], () => api.updateMatch(m.id, {
       competitionId: m.competitionId,
       roundLabel: m.roundLabel,
       date: m.date,
@@ -589,7 +594,7 @@ async function confirmEdit() {
       team2Id: m.team2Id,
       score1: editScore1.value,
       score2: editScore2.value
-    })
+    }))
     editingKey.value = null
     await load()
   } catch (e) {

@@ -13,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 public interface CompetitionRepository extends JpaRepository<Competition, Long> {
     Optional<Competition> findByCodeAndSeason(String code, Integer season);
 
+    /** Saison la plus recente d'une competition (import FlashScore). */
+    Optional<Competition> findFirstByCodeOrderBySeasonDesc(String code);
+
     List<Competition> findByType(CompetitionType type);
 
     List<Competition> findByTypeAndSeason(CompetitionType type, Integer season);

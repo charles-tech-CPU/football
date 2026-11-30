@@ -78,7 +78,7 @@ public class TeamProfileService {
                 TeamDto.from(team),
                 leagueStanding(matches, teamId),
                 uefaStanding(teamId),
-                results.stream().limit(FORM_SIZE).toList(),
+                played.stream().limit(FORM_SIZE).map(m -> formMatch(m, teamId)).toList(),
                 streak(results),
                 played.stream().limit(RECENT_SIZE).map(MatchDto::from).toList(),
                 upcoming.stream().map(MatchDto::from).toList());
@@ -86,6 +86,24 @@ public class TeamProfileService {
 
     static boolean isPlayed(Match m) {
         return m.getScore1() != null && m.getScore2() != null;
+    }
+
+    /** Match joue vu par l'equipe donnee (forme de la fiche club). */
+    static TeamProfileDto.FormMatch formMatch(Match m, Long teamId) {
+        boolean home = m.getTeam1().getId().equals(teamId);
+        Team opponent = home ? m.getTeam2() : m.getTeam1();
+        return new TeamProfileDto.FormMatch(
+                m.getId(),
+                resultFor(m, teamId),
+                home ? m.getScore1() : m.getScore2(),
+                home ? m.getScore2() : m.getScore1(),
+                home ? m.getPenaltyScore1() : m.getPenaltyScore2(),
+                home ? m.getPenaltyScore2() : m.getPenaltyScore1(),
+                opponent.getId(),
+                opponent.getName(),
+                home,
+                m.getDate(),
+                m.getCompetition().getName());
     }
 
     /** "W", "D" ou "L" du point de vue de l'equipe donnee (match joue). */

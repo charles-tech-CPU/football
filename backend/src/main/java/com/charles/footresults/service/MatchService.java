@@ -42,6 +42,7 @@ public class MatchService {
     private final StandingsService standingsService;
     private final FeaturedMatchService featuredMatchService;
     private final MatchHighlightService matchHighlightService;
+    private final MatchPredictionService predictionService;
 
     public MatchService(
             MatchRepository matchRepository,
@@ -49,13 +50,15 @@ public class MatchService {
             TeamRepository teamRepository,
             StandingsService standingsService,
             FeaturedMatchService featuredMatchService,
-            MatchHighlightService matchHighlightService) {
+            MatchHighlightService matchHighlightService,
+            MatchPredictionService predictionService) {
         this.matchRepository = matchRepository;
         this.competitionRepository = competitionRepository;
         this.teamRepository = teamRepository;
         this.standingsService = standingsService;
         this.featuredMatchService = featuredMatchService;
         this.matchHighlightService = matchHighlightService;
+        this.predictionService = predictionService;
     }
 
     @Transactional(readOnly = true)
@@ -248,7 +251,7 @@ public class MatchService {
     public MatchDto create(MatchCreateDto dto) {
         Match match = new Match();
         applyFields(match, dto);
-        return MatchDto.from(matchRepository.save(match));
+        return saved(matchRepository.save(match));
     }
 
     public MatchDto update(Long id, MatchCreateDto dto) {
@@ -257,7 +260,13 @@ public class MatchService {
                 .orElseThrow(() -> new EntityNotFoundException("Match introuvable : " + id));
         requireOpen(match.getCompetition());
         applyFields(match, dto);
-        return MatchDto.from(matchRepository.save(match));
+        return saved(matchRepository.save(match));
+    }
+
+    /** Match enregistre : son pronostic est fige s'il vient d'etre joue (cf. MatchPredictionService). */
+    private MatchDto saved(Match match) {
+        predictionService.freeze(match.getCompetition().getId());
+        return MatchDto.from(match);
     }
 
     /**
@@ -288,7 +297,11 @@ public class MatchService {
             }
         }
         toSwap.forEach(MatchService::swapSides);
-        return matchRepository.saveAll(toSwap).stream().map(MatchDto::from).toList();
+        List<MatchDto> swapped =
+                matchRepository.saveAll(toSwap).stream().map(MatchDto::from).toList();
+        // Pronostics figes devenus caducs (domicile / exterieur inverses) : recalcules.
+        predictionService.freeze(competition.getId());
+        return swapped;
     }
 
     private static boolean isReverseOf(Match reverse, Match match) {

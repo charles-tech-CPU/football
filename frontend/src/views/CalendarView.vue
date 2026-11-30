@@ -16,6 +16,9 @@
     </select>
     <span v-if="totalCount" class="page-info">{{ totalCount }} match{{ totalCount > 1 ? 's' : '' }}</span>
     <router-link to="/reportes-suspendus" class="action-btn action-btn--secondary">Reportés / Suspendus</router-link>
+    <router-link to="/flashscore" class="action-btn action-btn--secondary">
+      Mises à jour FlashScore<span v-if="flashscorePending" class="pending-badge">{{ flashscorePending }}</span>
+    </router-link>
   </div>
 
   <RivalryManager :teams="teams" @changed="onRivalriesChanged" />
@@ -32,6 +35,7 @@
         <th></th>
         <th></th>
         <th>Équipe 2</th>
+        <th>Pronostic</th>
         <th>Statut</th>
         <th></th>
       </tr>
@@ -69,6 +73,7 @@
             <TeamSelect v-model="edits[m.id].team2Id" :teams="teamOptionsFor(m, edits[m.id].team2Id)" aria-label="Équipe extérieur" />
           </span>
         </td>
+        <td><PredictionBadge :prediction="predictions[m.id]" :team1-name="m.team1Name" :team2-name="m.team2Name" /></td>
         <td>
           <MatchStatusSelect
             v-model="edits[m.id].status"
@@ -89,7 +94,7 @@
           Tirs au but<span v-if="hasOtherLegs(m)"> (cumul {{ aggregateLabel(m) }})</span>
         </td>
         <MatchScoreCells v-model:score1="edits[m.id].penaltyScore1" v-model:score2="edits[m.id].penaltyScore2" />
-        <td colspan="3"></td>
+        <td colspan="4"></td>
       </tr>
       </template>
     </tbody>
@@ -108,6 +113,7 @@
   </div>
 
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -122,6 +128,9 @@ import { competitionBadgeClass, competitionLink } from '../utils/competitionBadg
 import { penaltiesNeeded, teamOptionsFor as teamOptionsAmong } from '../utils/matchEdit'
 import { useMatchEdits } from '../composables/useMatchEdits'
 import TeamSelect from '../components/TeamSelect.vue'
+import StandingsImpact from '../components/StandingsImpact.vue'
+import PredictionBadge from '../components/PredictionBadge.vue'
+import { usePredictions } from '../composables/usePredictions.js'
 import SwapHomeButton from '../components/SwapHomeButton.vue'
 import RivalryManager from '../components/RivalryManager.vue'
 
@@ -141,6 +150,19 @@ function leagueRankTitle(match, rank) {
 
 const PAGE_SIZE = 20
 
+// Changements FlashScore en attente de validation (lus en base, sans appel a FlashScore).
+const flashscorePending = ref(0)
+async function loadFlashscorePending() {
+  try {
+    flashscorePending.value = (await api.getFlashscoreStatus()).proposals.length
+  } catch {
+    flashscorePending.value = 0
+  }
+}
+
+// Pronostics maison des matchs de championnat (colonne Pronostic).
+const { predictions, loadPredictions } = usePredictions()
+
 const matches = ref([])
 const teams = ref([])
 const loaded = ref(false)
@@ -152,7 +174,7 @@ const totalCount = ref(0)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / PAGE_SIZE)))
 
-const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, saveAll, deleteMatch } = useMatchEdits({
+const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, saveAll, deleteMatch, impact, dismissImpact } = useMatchEdits({
   teams,
   reload: load
 })
@@ -186,6 +208,7 @@ async function load() {
 
   resetEdits(matches.value)
   loaded.value = true
+  void loadPredictions(matches.value)
 }
 
 // Icones de rivalite a jour, sauf si une saisie est en cours (le rechargement l'effacerait).
@@ -210,10 +233,25 @@ function nextPage() {
   void load()
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadFlashscorePending()
+})
 </script>
 
 <style scoped>
+.pending-badge {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
 .penalty-label {
   text-align: right;
   color: var(--text-muted);

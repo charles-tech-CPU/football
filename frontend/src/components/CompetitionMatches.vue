@@ -57,6 +57,7 @@
         <th></th>
         <th></th>
         <th>Équipe 2</th>
+        <th>Pronostic</th>
         <th>Statut</th>
         <th></th>
       </tr>
@@ -88,6 +89,7 @@
             <TeamSelect v-model="edits[m.id].team2Id" :teams="sortedTeams" aria-label="Équipe extérieur" />
           </span>
         </td>
+        <td><PredictionBadge :prediction="predictions[m.id]" :team1-name="m.team1Name" :team2-name="m.team2Name" /></td>
         <td>{{ statusLabel(m.status) }}</td>
         <td>
           <button @click="saveScore(m)">Enregistrer</button>
@@ -100,6 +102,7 @@
   <p v-else-if="loaded" class="empty-state">Aucun match pour ce filtre.</p>
 
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -113,6 +116,10 @@ import { roundsByRecency } from '../utils/rounds'
 import { calendarAnomalies } from '../utils/calendarCheck'
 import TeamSelect from './TeamSelect.vue'
 import SwapHomeButton from './SwapHomeButton.vue'
+import StandingsImpact from './StandingsImpact.vue'
+import PredictionBadge from './PredictionBadge.vue'
+import { usePredictions } from '../composables/usePredictions.js'
+import { useStandingsImpact } from '../composables/useStandingsImpact.js'
 
 const props = defineProps({
   competitionId: { type: [String, Number], required: true },
@@ -127,6 +134,10 @@ const matches = ref([])
 const teams = ref([])
 const loaded = ref(false)
 const error = ref('')
+// Pronostics maison (championnat) : verdict ✓ / ✗ une fois le match joue.
+const { predictions, loadPredictions } = usePredictions()
+// Encart "impact au classement" apres chaque score valide.
+const { impact, track, dismissImpact } = useStandingsImpact()
 const edits = reactive({})
 const roundFilter = ref('')
 const competitionCountry = ref(null)
@@ -192,6 +203,7 @@ function applySwapped(swapped) {
     if (i !== -1) matches.value[i] = { ...matches.value[i], ...s }
     edits[s.id] = { team1Id: s.team1Id, team2Id: s.team2Id, score1: s.score1, score2: s.score2 }
   }
+  void loadPredictions(matches.value)
 }
 
 async function load() {
@@ -206,6 +218,7 @@ async function load() {
   ])
   matches.value = matchList
   teams.value = teamList
+  void loadPredictions(matchList)
   const competition = competitions.find(c => c.id === competitionId)
   competitionCountry.value = competition?.country ?? null
   totalRounds.value = competition?.totalRounds ?? null
@@ -242,7 +255,8 @@ async function saveScore(match) {
     return
   }
   try {
-    await api.updateMatch(match.id, {
+    const saved = { ...match, team1Id: edit.team1Id, team2Id: edit.team2Id }
+    await track([saved], () => api.updateMatch(match.id, {
       competitionId: match.competitionId,
       roundLabel: match.roundLabel,
       date: match.date,
@@ -251,7 +265,7 @@ async function saveScore(match) {
       team2Id: edit.team2Id,
       score1: edit.score1,
       score2: edit.score2
-    })
+    }))
     await load()
   } catch (e) {
     error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."

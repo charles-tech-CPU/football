@@ -114,6 +114,11 @@ python3 international_history.py results.csv shootouts.csv ../backend/src/main/r
 - Limite : les matchs gagnés par forfait sans être joués ne figurent pas dans la source (ex. Japon–Corée du Nord, qualifs CdM 2026), ils manquent donc aux classements concernés.
 - Le groupe d'un match est porté par `match.group_name` (V115) : une équipe peut jouer plusieurs phases de groupes d'une même compétition, et les tours à élimination directe ne comptent dans aucun classement.
 
+## 7 ter. Import nocturne FlashScore et pronostics
+
+- **Import FlashScore** (`service/flashscore`, V141) : chaque nuit à 1h (heure de Paris, `NightlyJobs`), lecture des pages publiques `…/calendrier/` de FlashScore pour les 54 championnats et les 3 coupes d'Europe (`flashscore_source`), 3 s entre deux pages. Jamais de score importé, jamais d'appel à FlashScore au chargement d'une page. Un match sans date ou non retouché depuis le dernier import est mis à jour directement ; un match modifié à la main donne une proposition à valider dans l'écran **Calendrier → Mises à jour FlashScore** (`/flashscore`), qui montre aussi le journal du dernier import et permet d'associer les clubs non reconnus. Un match n'est créé que si les deux clubs sont reconnus, la journée connue, le match à venir et l'affiche absente du calendrier. Réglages : `flashscore.base-url`, `flashscore.delay-ms`.
+- **Pronostics** (`LeagueElo`, `MatchPredictionService`, V140) : Elo par championnat recalculé sur la saison (départ : saison précédente ramenée aux 2/3 vers 1500), probabilités victoire / nul / défaite affichées dans le calendrier et les résultats ; figés dès que le match est joué ou que son jour arrive, à partir des seuls résultats des jours précédents. Taux de réussite : Statistiques → Pronostics.
+
 ## 8. Pistes d'évolution (hors v1)
 
 - Référentiel Pays normalisé (au lieu du texte libre), pour fiabiliser le rapprochement des équipes entre championnat et coupes d'Europe.

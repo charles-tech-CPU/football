@@ -57,6 +57,7 @@
   </div>
   <p v-else-if="loaded" class="empty-state">Aucun match reporté ou suspendu pour l'instant.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -70,11 +71,12 @@ import { competitionBadgeClass, competitionLink } from '../utils/competitionBadg
 import { teamOptionsFor as teamOptionsAmong } from '../utils/matchEdit'
 import { useMatchEdits } from '../composables/useMatchEdits'
 import TeamSelect from '../components/TeamSelect.vue'
+import StandingsImpact from '../components/StandingsImpact.vue'
 
 const matches = ref([])
 const teams = ref([])
 const loaded = ref(false)
-const { edits, error, resetEdits, rowClass, saveMatch, deleteMatch } = useMatchEdits({ teams, reload: load })
+const { edits, error, resetEdits, rowClass, saveMatch, deleteMatch, impact, dismissImpact } = useMatchEdits({ teams, reload: load })
 
 // Clubs du pays de la competition du match (tous pour une coupe d'Europe), cf. utils/matchEdit.
 function teamOptionsFor(m, currentId) {

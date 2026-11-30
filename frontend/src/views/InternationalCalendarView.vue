@@ -82,6 +82,7 @@
   </ul>
 
   <p v-if="error" class="error-text">{{ error }}</p>
+  <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
 
 <script setup>
@@ -93,6 +94,7 @@ import InternationalNav from '../components/InternationalNav.vue'
 import MatchDateTimeCells from '../components/MatchDateTimeCells.vue'
 import MatchScoreCells from '../components/MatchScoreCells.vue'
 import MatchStatusSelect from '../components/MatchStatusSelect.vue'
+import StandingsImpact from '../components/StandingsImpact.vue'
 import { useMatchEdits } from '../composables/useMatchEdits'
 import { isPlayed } from '../utils/matchEdit.js'
 import { CONFEDERATIONS, confederationForCompetitionCode, confederationBadgeClass } from '../utils/confederations'
@@ -111,7 +113,7 @@ const filteredMatches = computed(() => {
 })
 
 // Equipes non modifiables ici (selections nationales) : pas de liste de clubs a proposer.
-const { edits, error, resetEdits, rowClass, saveMatch } = useMatchEdits({ reload: reloadKeepingOrder })
+const { edits, error, resetEdits, rowClass, saveMatch, impact, dismissImpact } = useMatchEdits({ reload: reloadKeepingOrder })
 
 // Matchs joues : dans l'onglet Resultats des classements internationaux, plus ici.
 async function fetchUpcoming() {

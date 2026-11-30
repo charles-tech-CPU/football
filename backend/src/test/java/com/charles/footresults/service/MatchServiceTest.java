@@ -61,6 +61,9 @@ class MatchServiceTest {
     @Mock
     private MatchHighlightService matchHighlightService;
 
+    @Mock
+    private MatchPredictionService predictionService;
+
     @InjectMocks
     private MatchService matchService;
 
