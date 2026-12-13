@@ -43,10 +43,12 @@
           <span v-if="editing?.id === m.id" class="knockout-edit">
             <input v-model.number="edit.score1" type="number" min="0" aria-label="Buts domicile" />
             <input v-model.number="edit.score2" type="number" min="0" aria-label="Buts extérieur" />
-            <span class="muted small">tab</span>
-            <input v-model.number="edit.penaltyScore1" type="number" min="0" aria-label="Tirs au but domicile" />
-            <input v-model.number="edit.penaltyScore2" type="number" min="0" aria-label="Tirs au but extérieur" />
-            <button type="button" :disabled="busy" @click="save(m)">✓</button>
+            <template v-if="tiePenaltiesNeeded(tie, m, edit.score1, edit.score2)">
+              <span class="muted small">tab</span>
+              <input v-model.number="edit.penaltyScore1" type="number" min="0" aria-label="Tirs au but domicile" />
+              <input v-model.number="edit.penaltyScore2" type="number" min="0" aria-label="Tirs au but extérieur" />
+            </template>
+            <button type="button" :disabled="busy" @click="save(tie, m)">✓</button>
             <button type="button" class="cell-cancel" @click="editing = null">✕</button>
           </span>
           <button v-else type="button" class="knockout-score" :title="`Saisir le score de ${m.team1Name} - ${m.team2Name}`" @click="startEdit(m)">
@@ -82,7 +84,7 @@ import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 import TeamSelect from './TeamSelect.vue'
 import { isPlayed } from '../utils/matchEdit.js'
-import { knockoutRounds, leagueTag, roundLabel, roundSuggestions } from '../utils/internationalRounds.js'
+import { knockoutRounds, leagueTag, roundLabel, roundSuggestions, tiePenaltiesNeeded } from '../utils/internationalRounds.js'
 
 const props = defineProps({
   competition: { type: Object, required: true },
@@ -181,13 +183,19 @@ async function run(action) {
   }
 }
 
-async function save(m) {
+async function save(tie, m) {
   const score1 = asScore(edit.score1)
   const score2 = asScore(edit.score2)
   const penaltyScore1 = asScore(edit.penaltyScore1)
   const penaltyScore2 = asScore(edit.penaltyScore2)
-  // Un score vide remet le match "a jouer" ; les tirs au but vont par deux, a egalite au score.
-  const withPenalties = score1 != null && score1 === score2 && penaltyScore1 != null && penaltyScore2 != null
+  // Un score vide remet le match "a jouer" ; les tirs au but vont par deux, uniquement sur le
+  // dernier match d'une confrontation a egalite au cumul (jamais sur un match aller).
+  const needed = tiePenaltiesNeeded(tie, m, score1, score2)
+  if (needed && (penaltyScore1 == null || penaltyScore2 == null || penaltyScore1 === penaltyScore2)) {
+    error.value = `${m.team1Name} - ${m.team2Name} : égalité au cumul, saisis les tirs au but (avec un vainqueur).`
+    return
+  }
+  const withPenalties = needed
   const ok = await run(() => api.updateMatch(m.id, payload(m, {
     score1: score1 != null && score2 != null ? score1 : null,
     score2: score1 != null && score2 != null ? score2 : null,

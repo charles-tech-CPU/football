@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { knockoutRounds, leagueTag, matchGroupResolver, roundLabel, roundName, roundSuggestions } from './internationalRounds.js'
+import { knockoutRounds, leagueTag, matchGroupResolver, roundLabel, roundName, roundSuggestions, tiePenaltiesNeeded } from './internationalRounds.js'
 
 const match = (id, team1Id, team2Id, roundLabel, date, score1 = null, score2 = null) => ({
   id, team1Id, team2Id, team1Name: `T${team1Id}`, team2Name: `T${team2Id}`, roundLabel, date, score1, score2, status: score1 == null ? 'SCHEDULED' : 'COMPLETED'
@@ -46,5 +46,32 @@ describe('libelles', () => {
     expect(leagueTag('Ligue A - Groupe 3')).toBe('A3')
     expect(leagueTag('Ligue C')).toBe('C')
     expect(leagueTag(null)).toBe('')
+  })
+})
+
+describe('tiePenaltiesNeeded', () => {
+  const allerRetour = (allerScore, retourScore) => knockoutRounds([
+    match(1, 1, 3, 'Barrages - Aller', '2027-03-25', ...allerScore),
+    match(2, 3, 1, 'Barrages - Retour', '2027-03-28', ...retourScore)
+  ])[0].ties[0]
+
+  it('ne demande jamais de tirs au but sur un match aller nul', () => {
+    const tie = allerRetour([null, null], [null, null])
+    expect(tiePenaltiesNeeded(tie, tie.legs[0], 1, 1)).toBe(false)
+  })
+
+  it('demande les tirs au but au retour quand le cumul est a egalite', () => {
+    const tie = allerRetour([2, 1], [null, null])
+    // Aller 2-1 pour l'equipe 1, retour 1-0 pour l'equipe 3 (a domicile) : 2-2 au cumul.
+    expect(tiePenaltiesNeeded(tie, tie.legs[1], 1, 0)).toBe(true)
+    expect(tiePenaltiesNeeded(tie, tie.legs[1], 1, 1)).toBe(false)
+  })
+
+  it('attend que l aller soit joue et demande les tirs au but sur un match unique nul', () => {
+    const tie = allerRetour([null, null], [null, null])
+    expect(tiePenaltiesNeeded(tie, tie.legs[1], 0, 0)).toBe(false)
+    const single = knockoutRounds([match(5, 5, 6, 'Finale', '2027-06-10')])[0].ties[0]
+    expect(tiePenaltiesNeeded(single, single.legs[0], 2, 2)).toBe(true)
+    expect(tiePenaltiesNeeded(single, single.legs[0], 2, 1)).toBe(false)
   })
 })

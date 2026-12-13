@@ -333,6 +333,31 @@ class MatchServiceTest {
     }
 
     @Test
+    void barrageAllerRetourHorsCoupeEstUneConfrontation() {
+        Competition ligue = new Competition("NL_A", "Ligue des Nations", CompetitionType.LEAGUE, null, 2027);
+        ligue.setId(40L);
+        Match retour = match();
+        retour.setId(101L);
+        retour.setCompetition(ligue);
+        retour.setRoundLabel("Barrages de promotion et relégation - Retour");
+        Match aller = new Match();
+        aller.setId(100L);
+        aller.setCompetition(ligue);
+        aller.setRoundLabel("Barrages de promotion et relégation - Aller");
+        aller.setTeam1(om);
+        aller.setTeam2(psg);
+        aller.setScore1(1);
+        aller.setScore2(1);
+        when(matchRepository.findUpcomingFiltered(NOT_UPCOMING, null, null, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(retour), PageRequest.of(0, 20), 1));
+        when(matchRepository.findByTeam1_IdOrTeam2_IdOrderByDateDesc(1L, 1L)).thenReturn(List.of(retour, aller));
+
+        MatchDto dto = matchService.findUpcoming(0, 20, "all").items().get(0);
+
+        assertThat(dto.knockout()).isEqualTo(new MatchDto.Knockout(true, 1, 1));
+    }
+
+    @Test
     void lesListesDeMatchsSontConvertiesEnDto() {
         when(matchRepository.findByCompetitionIdOrderByDateAscTimeAsc(10L)).thenReturn(List.of(match()));
         when(matchRepository.findByTeam1_IdOrTeam2_IdOrderByDateDesc(1L, 1L)).thenReturn(List.of(match()));

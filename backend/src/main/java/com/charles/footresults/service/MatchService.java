@@ -133,7 +133,8 @@ public class MatchService {
 
     /**
      * Confrontation a elimination directe d'un match de coupe (nationale ou d'Europe, hors phase
-     * de ligue) : manches = matchs de la meme competition entre les 2 memes equipes, dans le meme
+     * de ligue) ou d'un match aller/retour de toute competition (barrages de championnat, de Ligue
+     * des Nations...) : manches = matchs de la meme competition entre les 2 memes equipes, dans le meme
      * tour (round_label sans son suffixe "- ALLER"/"- RETOUR"). Le match decisif est la derniere
      * manche (un match marque "ALLER" ne l'est jamais) ; null pour un match de championnat.
      */
@@ -141,7 +142,8 @@ public class MatchService {
         Competition c = m.getCompetition();
         boolean cup = c.getType() == CompetitionType.DOMESTIC_CUP || c.getType() == CompetitionType.CONTINENTAL_CUP;
         String label = m.getRoundLabel() == null ? "" : m.getRoundLabel().trim();
-        if (!cup || label.toUpperCase().contains(LEAGUE_PHASE_ROUND)) {
+        boolean twoLegged = LEG_SUFFIX.matcher(label).find();
+        if ((!cup && !twoLegged) || label.toUpperCase().contains(LEAGUE_PHASE_ROUND)) {
             return null;
         }
         String tour = LEG_SUFFIX.matcher(label).replaceAll("").trim();
