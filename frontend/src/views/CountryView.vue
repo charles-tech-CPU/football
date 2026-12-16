@@ -34,6 +34,9 @@
     <button class="tab-btn" :class="{ active: activeTab === 'coupe' }" @click="activeTab = 'coupe'">Coupe</button>
   </div>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+  <p v-if="projectedError" class="error-text">{{ projectedError }}</p>
+
   <template v-if="loaded">
     <template v-if="activeTab === 'championnat'">
       <template v-if="league">
@@ -188,6 +191,7 @@
 
         <details class="add-form">
           <summary>Configurer les places qualificatives et statuts</summary>
+          <p v-if="settingsError" class="error-text">{{ settingsError }}</p>
 
           <form class="inline" @submit.prevent="saveSlots">
             <label>Places LDC
@@ -308,9 +312,12 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import StandingsTable from '../components/StandingsTable.vue'
 import CompetitionMatches from '../components/CompetitionMatches.vue'
 import UpcomingMatches from '../components/UpcomingMatches.vue'
@@ -334,7 +341,10 @@ const league = ref(null)
 const cup = ref(null)
 const standings = ref([])
 const teamStatusMap = ref({})
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les compétitions de ce pays.')
+// Echec d'enregistrement des places / statuts / groupes, et du classement projete.
+const settingsError = ref('')
+const projectedError = ref('')
 // Onglet ouvert directement depuis un lien (?onglet=coupe, ex: calendrier), Classement sinon.
 const TABS = ['classement', 'championnat', 'avenir', 'resultats', 'coupe']
 const route = useRoute()
@@ -1057,7 +1067,12 @@ const maltePhasesForGrid = computed(() =>
   }))
 )
 
-async function load() {
+function load() {
+  return run(fetchCountry)
+}
+
+async function fetchCountry() {
+  // Contenu masque pendant le rechargement (changement de pays ou de saison), comme avant.
   loaded.value = false
   const competitions = await api.getCompetitions()
   seasons.value = countrySeasons(competitions, props.country)
@@ -1120,7 +1135,6 @@ async function load() {
     leagueMatchCount.value = new Map()
   }
   await loadProjected()
-  loaded.value = true
 }
 
 // Le classement projete n'existe que pour un classement calcule cote backend (pas pour les
@@ -1162,19 +1176,40 @@ const groupLockedIds = computed(() => realGroupStandings.value.map(grp => {
 }))
 
 async function loadProjected() {
-  projectedStandings.value = showProjected.value && league.value ? await api.getProjectedStandings(league.value.id) : []
+  projectedError.value = ''
+  try {
+    projectedStandings.value = showProjected.value && league.value ? await api.getProjectedStandings(league.value.id) : []
+  } catch (e) {
+    projectedStandings.value = []
+    projectedError.value = apiErrorMessage(e, 'Impossible de calculer le classement projeté.')
+  }
 }
 
 async function saveSlots() {
-  const updated = await api.updateQualificationSlots(league.value.id, { ...slots, totalRounds: slots.totalRounds || null })
-  league.value = { ...league.value, ...updated }
+  settingsError.value = ''
+  try {
+    const updated = await api.updateQualificationSlots(league.value.id, { ...slots, totalRounds: slots.totalRounds || null })
+    league.value = { ...league.value, ...updated }
+  } catch (e) {
+    settingsError.value = apiErrorMessage(e, "Erreur lors de l'enregistrement des places qualificatives.")
+  }
 }
 
+// true si le statut est enregistre ; sinon la saisie revient a l'ancienne valeur et l'erreur s'affiche.
 async function saveStatus(teamId, value) {
+  const previous = statusEdits[teamId]
   statusEdits[teamId] = value
+  settingsError.value = ''
   const payload = { ...value, groupName: value.groupName || null }
-  const updated = await api.setTeamStatus(league.value.id, teamId, payload)
-  teamStatusMap.value = { ...teamStatusMap.value, [teamId]: updated }
+  try {
+    const updated = await api.setTeamStatus(league.value.id, teamId, payload)
+    teamStatusMap.value = { ...teamStatusMap.value, [teamId]: updated }
+    return true
+  } catch (e) {
+    statusEdits[teamId] = previous
+    settingsError.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du statut.")
+    return false
+  }
 }
 
 // Le serveur refuse si le club est encore utilise ailleurs (coupe, coupe d'Europe, palmares...)
@@ -1186,7 +1221,7 @@ async function deleteTeam(team) {
     await api.deleteTeam(team.id)
     countryTeams.value = countryTeams.value.filter(t => t.id !== team.id)
   } catch (e) {
-    teamError.value = e.response?.data?.error ?? 'Erreur lors de la suppression du club.'
+    teamError.value = apiErrorMessage(e, 'Erreur lors de la suppression du club.')
   }
 }
 
@@ -1209,7 +1244,8 @@ async function saveGroups(groupByTeam) {
   try {
     for (const [teamId, groupName] of groupByTeam) {
       if ((teamStatusMap.value[teamId]?.groupName ?? null) === groupName) continue
-      await saveStatus(teamId, { ...statusEdits[teamId], groupName })
+      // Arret au premier echec, sans recharger : le panneau reste ouvert avec le message.
+      if (!(await saveStatus(teamId, { ...statusEdits[teamId], groupName }))) return
     }
     await load()
   } finally {

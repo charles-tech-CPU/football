@@ -23,6 +23,8 @@
 
   <RivalryManager :teams="teams" @changed="onRivalriesChanged" />
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <div v-if="matches.length" class="table-scroll">
   <table>
     <thead>
@@ -104,12 +106,12 @@
     <button type="button" :disabled="saving" @click="saveAll">Enregistrer tout ({{ dirtyMatches.length }})</button>
     <span class="bulk-save-hint">Entrée dans une case de score passe à la suivante.</span>
   </div>
-  <p v-else-if="loaded" class="empty-state">Aucun match pour ce filtre.</p>
+  <p v-else-if="loaded && !loadError && !matches.length" class="empty-state">Aucun match pour ce filtre.</p>
 
   <div v-if="totalPages > 1" class="pagination">
-    <button type="button" :disabled="currentPage === 0" @click="prevPage">← Précédent</button>
+    <button type="button" :disabled="loading || currentPage === 0" @click="prevPage">← Précédent</button>
     <span>Page {{ currentPage + 1 }} / {{ totalPages }}</span>
-    <button type="button" :disabled="currentPage >= totalPages - 1" @click="nextPage">Suivant →</button>
+    <button type="button" :disabled="loading || currentPage >= totalPages - 1" @click="nextPage">Suivant →</button>
   </div>
 
   <p v-if="error" class="error-text">{{ error }}</p>
@@ -133,6 +135,8 @@ import PredictionBadge from '../components/PredictionBadge.vue'
 import { usePredictions } from '../composables/usePredictions.js'
 import SwapHomeButton from '../components/SwapHomeButton.vue'
 import RivalryManager from '../components/RivalryManager.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 
 function isContinental(m) {
   return m.competitionCode === 'LDC' || m.competitionCode === 'EL' || m.competitionCode === 'EC'
@@ -155,7 +159,9 @@ const flashscorePending = ref(0)
 async function loadFlashscorePending() {
   try {
     flashscorePending.value = (await api.getFlashscoreStatus()).proposals.length
-  } catch {
+  } catch (e) {
+    // Pastille accessoire : la page reste utilisable, l'echec est seulement trace.
+    console.warn('[calendrier] nombre de changements FlashScore indisponible', e?.message)
     flashscorePending.value = 0
   }
 }
@@ -165,7 +171,7 @@ const { predictions, loadPredictions } = usePredictions()
 
 const matches = ref([])
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger le calendrier.')
 // Championnats par defaut (le plus gros volume) : evite de charger d'un coup
 // les ~8000 matchs a venir toutes competitions confondues.
 const typeFilter = ref('league')
@@ -195,20 +201,20 @@ function teamOptionsFor(m, currentId) {
 
 let teamsLoaded = false
 
-async function load() {
-  loaded.value = false
-  const [page, teamList] = await Promise.all([
-    api.getUpcomingMatches({ page: currentPage.value, size: PAGE_SIZE, filter: typeFilter.value }),
-    teamsLoaded ? Promise.resolve(teams.value) : api.getTeams()
-  ])
-  matches.value = page.items
-  totalCount.value = page.totalCount
-  teams.value = teamList
-  teamsLoaded = true
+function load() {
+  return runLoad(async () => {
+    const [page, teamList] = await Promise.all([
+      api.getUpcomingMatches({ page: currentPage.value, size: PAGE_SIZE, filter: typeFilter.value }),
+      teamsLoaded ? Promise.resolve(teams.value) : api.getTeams()
+    ])
+    matches.value = page.items
+    totalCount.value = page.totalCount
+    teams.value = teamList
+    teamsLoaded = true
 
-  resetEdits(matches.value)
-  loaded.value = true
-  void loadPredictions(matches.value)
+    resetEdits(matches.value)
+    void loadPredictions(matches.value)
+  })
 }
 
 // Icones de rivalite a jour, sauf si une saisie est en cours (le rechargement l'effacerait).

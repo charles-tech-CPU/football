@@ -9,6 +9,7 @@
 <script setup>
 // Envoi du blason d'un club (PNG, JPEG, WebP ou GIF, 2 Mo max), cf. LogoService.
 import { ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 
 const props = defineProps({
@@ -28,7 +29,7 @@ async function upload(event) {
   try {
     emit('uploaded', await api.uploadTeamLogo(props.teamId, file))
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Logo refusé (PNG, JPEG, WebP ou GIF, 2 Mo maximum).'
+    error.value = apiErrorMessage(e, 'Logo refusé (PNG, JPEG, WebP ou GIF, 2 Mo maximum).')
   } finally {
     busy.value = false
     event.target.value = ''

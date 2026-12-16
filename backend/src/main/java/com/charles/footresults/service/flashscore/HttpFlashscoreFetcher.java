@@ -19,6 +19,7 @@ public class HttpFlashscoreFetcher implements FlashscoreFetcher {
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
+    /** Delais explicites : une page qui ne repond pas ne bloque pas l'import (les suivantes sont lues). */
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(20))
             .followRedirects(HttpClient.Redirect.NORMAL)

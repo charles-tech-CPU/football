@@ -1,4 +1,7 @@
 import axios from 'axios'
+import { DEFAULT_TIMEOUT_MS, LONG_TIMEOUT_MS, describeFailedCall } from '../utils/apiError'
+
+export { apiErrorMessage } from '../utils/apiError'
 
 // Ports du backend : HTTP en LAN (http://<ip>), HTTPS via Tailscale
 // (https://serveur-foyer.tail0af124.ts.net).
@@ -11,9 +14,23 @@ const BACKEND_BASE_URL = window.location.protocol === 'https:'
   ? `https://${window.location.hostname}:${PORT_BACKEND_HTTPS}`
   : `http://${window.location.hostname}:${PORT_BACKEND_HTTP}`
 
+// Delai explicite : sans lui, un backend ou un reseau qui ne repond plus laisse l'ecran
+// en chargement indefiniment.
 const api = axios.create({
-  baseURL: `${BACKEND_BASE_URL}/api`
+  baseURL: `${BACKEND_BASE_URL}/api`,
+  timeout: DEFAULT_TIMEOUT_MS
 })
+const LONG = { timeout: LONG_TIMEOUT_MS }
+
+// Tout appel en echec est trace dans la console avec son contexte, puis renvoye a l'ecran
+// appelant qui affiche le message (cf. apiErrorMessage).
+api.interceptors.response.use(
+  response => response,
+  error => {
+    console.error('[api] appel en échec', describeFailedCall(error))
+    return Promise.reject(error)
+  }
+)
 
 // Blasons des clubs : servis en statique par le backend sous /logos/<fichier>.
 export function logoUrl(logoPath) {
@@ -33,9 +50,9 @@ export default {
   uploadTeamLogo: (id, file) => {
     const form = new FormData()
     form.append('file', file)
-    return api.post(`/teams/${id}/logo`, form).then(r => r.data)
+    return api.post(`/teams/${id}/logo`, form, LONG).then(r => r.data)
   },
-  mergeTeam: (id, intoId) => api.post(`/teams/${id}/merge`, null, { params: { intoId } }).then(r => r.data),
+  mergeTeam: (id, intoId) => api.post(`/teams/${id}/merge`, null, { params: { intoId }, ...LONG }).then(r => r.data),
 
   getMatchesByCompetition: (competitionId) =>
     api.get('/matches', { params: { competitionId } }).then(r => r.data),
@@ -60,7 +77,7 @@ export default {
   runFlashscoreImport: () => api.post('/flashscore/run').then(r => r.data),
   applyFlashscoreProposal: (id) => api.post(`/flashscore/proposals/${id}/apply`),
   rejectFlashscoreProposal: (id) => api.post(`/flashscore/proposals/${id}/reject`),
-  applyAllFlashscoreProposals: () => api.post('/flashscore/proposals/apply-all').then(r => r.data),
+  applyAllFlashscoreProposals: () => api.post('/flashscore/proposals/apply-all', null, LONG).then(r => r.data),
   linkFlashscoreTeam: (payload) => api.post('/flashscore/team-links', payload),
 
   getStandings: (competitionId, round) =>
@@ -76,10 +93,10 @@ export default {
     api.put('/team-status', payload, { params: { competitionId, teamId } }).then(r => r.data),
   getClosure: (competitionId) => api.get(`/competitions/${competitionId}/closure`).then(r => r.data),
   closeCompetition: (competitionId, payload) =>
-    api.post(`/competitions/${competitionId}/closure`, payload).then(r => r.data),
+    api.post(`/competitions/${competitionId}/closure`, payload, LONG).then(r => r.data),
   createNextSeason: (competitionId, payload) =>
-    api.post(`/competitions/${competitionId}/next-season`, payload).then(r => r.data),
-  reopenCompetition: (competitionId) => api.delete(`/competitions/${competitionId}/closure`).then(r => r.data),
+    api.post(`/competitions/${competitionId}/next-season`, payload, LONG).then(r => r.data),
+  reopenCompetition: (competitionId) => api.delete(`/competitions/${competitionId}/closure`, LONG).then(r => r.data),
   updateQualificationSlots: (competitionId, payload) =>
     api.patch(`/competitions/${competitionId}/qualification-slots`, payload).then(r => r.data),
 
@@ -96,12 +113,12 @@ export default {
   getCountryUefaHistory: (id) => api.get(`/uefa-rankings/countries/${id}/history`).then(r => r.data),
 
   getEuropeanSlots: (season) => api.get('/european-slots', { params: { season } }).then(r => r.data),
-  generateEuropeanSlots: (season) => api.post('/european-slots/generate', null, { params: { season } }).then(r => r.data),
-  fillEuropeanSlots: (season) => api.post('/european-slots/fill', null, { params: { season } }).then(r => r.data),
+  generateEuropeanSlots: (season) => api.post('/european-slots/generate', null, { params: { season }, ...LONG }).then(r => r.data),
+  fillEuropeanSlots: (season) => api.post('/european-slots/fill', null, { params: { season }, ...LONG }).then(r => r.data),
   createEuropeanSlot: (payload) => api.post('/european-slots', payload).then(r => r.data),
   updateEuropeanSlot: (id, payload) => api.put(`/european-slots/${id}`, payload).then(r => r.data),
   deleteEuropeanSlot: (id) => api.delete(`/european-slots/${id}`),
 
-  getInternationalRanking: () => api.get('/international-ranking').then(r => r.data),
+  getInternationalRanking: () => api.get('/international-ranking', LONG).then(r => r.data),
   getInternationalStats: (family) => api.get('/international-stats', { params: { family } }).then(r => r.data)
 }

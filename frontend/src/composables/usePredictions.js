@@ -16,7 +16,8 @@ export function usePredictions() {
     try {
       const list = await api.getPredictions(ids)
       predictions.value = Object.fromEntries(list.map(p => [p.matchId, p]))
-    } catch {
+    } catch (e) {
+      console.warn('[pronostics] chargement impossible, colonne laissee vide', { matchIds: ids, message: e?.message })
       predictions.value = {}
     }
   }

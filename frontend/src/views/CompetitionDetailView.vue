@@ -3,7 +3,7 @@
     <router-link class="back-link" to="/">← Toutes les compétitions</router-link>
     <div class="page-header">
       <span class="continental-mark">★</span>
-      <h1>{{ competition?.name ?? '...' }}</h1>
+      <h1>{{ competition?.name ?? (notFound ? 'Compétition introuvable' : '…') }}</h1>
     </div>
     <div v-if="competition" class="hero-meta">
       <span class="hero-chip">🏆 Coupe d'Europe</span>
@@ -11,6 +11,11 @@
       <span v-if="competition.closedAt" class="hero-chip">🔒 Clôturée</span>
     </div>
   </section>
+
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+  <p v-if="notFound" class="empty-state">
+    Cette compétition n'existe pas (ou plus) : reviens à <router-link to="/">la liste des compétitions</router-link>.
+  </p>
 
   <div v-if="competition" class="tab-bar">
     <button class="tab-btn" :class="{ active: activeTab === 'classement' }" @click="activeTab = 'classement'">Classement</button>
@@ -74,8 +79,10 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import CupBracket from '../components/CupBracket.vue'
 import StandingsTable from '../components/StandingsTable.vue'
 import ResultsGrid from '../components/ResultsGrid.vue'
@@ -89,13 +96,18 @@ const competition = ref(null)
 const activeTab = ref('classement')
 const leaguePhaseStandings = ref([])
 
-async function load() {
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger la compétition.')
+const notFound = computed(() => loaded.value && !loadError.value && !competition.value)
+
+function load() {
   const competitionId = Number(props.id)
-  const competitions = await api.getCompetitions()
-  competition.value = competitions.find(c => c.id === competitionId) ?? null
-  leaguePhaseStandings.value = competition.value
-    ? await api.getStandings(competition.value.id, 'PHASE DE LIGUE')
-    : []
+  return run(async () => {
+    const competitions = await api.getCompetitions()
+    competition.value = competitions.find(c => c.id === competitionId) ?? null
+    leaguePhaseStandings.value = competition.value
+      ? await api.getStandings(competition.value.id, 'PHASE DE LIGUE')
+      : []
+  })
 }
 
 watch(() => props.id, load)

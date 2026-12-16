@@ -98,10 +98,22 @@ public class FlashscoreImportService {
         if (running.get()) {
             return false;
         }
-        Thread worker = new Thread(this::runImport, "flashscore-import");
+        Thread worker = new Thread(this::runImportLogged, "flashscore-import");
         worker.setDaemon(true);
         worker.start();
         return true;
+    }
+
+    /**
+     * Import lance a la main, dans son propre fil : sans ce filet, une panne (base coupee...)
+     * partait dans la sortie d'erreur du fil, hors des journaux de l'appli.
+     */
+    void runImportLogged() {
+        try {
+            runImport();
+        } catch (RuntimeException e) {
+            LOG.error("Import FlashScore lance a la main en echec", e);
+        }
     }
 
     /** Import complet ; vide (sans rien faire) si un import est deja en cours. */
@@ -121,6 +133,33 @@ public class FlashscoreImportService {
         run.setStartedAt(LocalDateTime.now(clock));
         run.setStatus(RUNNING);
         run = runRepository.save(run);
+        try {
+            return importAll(run);
+        } catch (RuntimeException e) {
+            markFailed(run, e);
+            throw e;
+        }
+    }
+
+    /**
+     * Panne en cours d'import (hors page en echec, deja comptee) : l'import passe en FAILED pour
+     * ne pas rester "en cours" indefiniment a l'ecran ; si la base ne repond plus, on le trace.
+     */
+    private void markFailed(FlashscoreRun run, RuntimeException cause) {
+        try {
+            run.setFinishedAt(LocalDateTime.now(clock));
+            run.setStatus(FAILED);
+            runRepository.save(run);
+        } catch (RuntimeException e) {
+            LOG.error(
+                    "Import FlashScore {} : impossible de le marquer en echec ({})",
+                    run.getId(),
+                    cause.getMessage(),
+                    e);
+        }
+    }
+
+    private FlashscoreRun importAll(FlashscoreRun run) {
         List<FlashscoreSource> sources = sourceRepository.findByEnabledTrueOrderByCompetitionCode();
         boolean first = true;
         for (FlashscoreSource source : sources) {
@@ -130,6 +169,7 @@ public class FlashscoreImportService {
                 continue;
             }
             if (!first && !pause()) {
+                LOG.warn("Import FlashScore {} interrompu avant {}", run.getId(), source.getCompetitionCode());
                 log(run, "PAGE_ERROR", competition.get(), "Import interrompu");
                 break;
             }
@@ -159,6 +199,7 @@ public class FlashscoreImportService {
             List<FlashscoreEvent> events = FlashscoreParser.parse(fetcher.fetch(url));
             if (events.isEmpty()) {
                 run.setPagesFailed(run.getPagesFailed() + 1);
+                LOG.warn("Page FlashScore sans match lisible : {}", url);
                 log(run, "PAGE_ERROR", competition, "Aucun match lu sur " + url + " (format de page change ?)");
                 return;
             }
@@ -170,6 +211,7 @@ public class FlashscoreImportService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             run.setPagesFailed(run.getPagesFailed() + 1);
+            LOG.warn("Import FlashScore interrompu pendant la lecture de {}", url);
             log(run, "PAGE_ERROR", competition, "Import interrompu pendant la lecture de " + url);
         } catch (Exception e) {
             run.setPagesFailed(run.getPagesFailed() + 1);

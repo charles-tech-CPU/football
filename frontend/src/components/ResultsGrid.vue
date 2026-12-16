@@ -17,6 +17,9 @@
     <button type="submit">Ajouter</button>
   </form>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+  <p v-if="loaded && !loadError && !rawMatches.length" class="empty-state">Aucun match saisi pour l'instant dans cette compétition.</p>
+
   <div v-for="c in cycles" :key="c.cycle" class="results-grid-block">
     <h3 v-if="cycles.length > 1">{{ cycleLabel(c.cycle) }}</h3>
     <div v-if="teamOrder.length" class="grid-scroll">
@@ -197,8 +200,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
+import LoadStatus from './LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import FlagIcon from './FlagIcon.vue'
 import { compareByRoundThenDate, roundNumber } from '../utils/rounds.js'
 import TeamSelect from './TeamSelect.vue'
@@ -248,6 +254,7 @@ const rawMatches = ref([])
 const standings = ref([])
 const teams = ref([])
 const error = ref('')
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger la grille des résultats.')
 // Encart "impact au classement" apres chaque score valide.
 const { impact, track, dismissImpact } = useStandingsImpact()
 const editingKey = ref(null)
@@ -288,7 +295,7 @@ async function submitMatch() {
     showAddForm.value = false
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de la création du match."
+    error.value = apiErrorMessage(e, "Erreur lors de la création du match.")
   }
 }
 
@@ -413,7 +420,7 @@ async function confirmMiniEdit() {
     miniEditingKey.value = null
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du score.")
   }
 }
 
@@ -598,11 +605,15 @@ async function confirmEdit() {
     editingKey.value = null
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du score.")
   }
 }
 
-async function load() {
+function load() {
+  return runLoad(fetchGrid)
+}
+
+async function fetchGrid() {
   const competitionId = Number(props.competitionId)
   const [matchList, standingsList, teamList] = await Promise.all([
     api.getMatchesByCompetition(competitionId),

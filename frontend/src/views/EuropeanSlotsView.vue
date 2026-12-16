@@ -8,6 +8,12 @@
       tenants du titre...). Les clubs se remplissent à la clôture du championnat et de la coupe de chaque pays.
     </p>
   </section>
+  <section v-else class="hero">
+    <span class="hero-eyebrow">Coupes d'Europe</span>
+    <h1>Qualifiés européens</h1>
+  </section>
+
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
 
   <template v-if="loaded">
     <div v-if="!slots.length" class="empty-state">
@@ -90,8 +96,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import TeamLogo from '../components/TeamLogo.vue'
 import SlotForm from '../components/EuropeanSlotForm.vue'
 import { SLOT_COMPETITIONS, fillProgress, seasonLabel, slotsByStage } from '../utils/europeanSlots.js'
@@ -99,7 +108,7 @@ import { SLOT_COMPETITIONS, fillProgress, seasonLabel, slotsByStage } from '../u
 // Saison par defaut : celle qui suit la saison en cours des coupes d'Europe.
 const season = ref(null)
 const slots = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger les places européennes.')
 const busy = ref(false)
 const error = ref('')
 const activeCode = ref('LDC')
@@ -116,7 +125,11 @@ function emptySlot() {
 
 async function loadTeams(country) {
   if (!country || teamsByCountry[country]) return
-  teamsByCountry[country] = await api.getTeams({ country })
+  try {
+    teamsByCountry[country] = await api.getTeams({ country })
+  } catch (e) {
+    error.value = apiErrorMessage(e, `Impossible de charger les clubs (${country}).`)
+  }
 }
 
 async function run(action) {
@@ -125,7 +138,7 @@ async function run(action) {
   try {
     await action()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de l\'enregistrement.'
+    error.value = apiErrorMessage(e, 'Erreur lors de l\'enregistrement.')
   } finally {
     busy.value = false
   }
@@ -172,13 +185,16 @@ function remove(slot) {
 watch(() => editing.value?.country, loadTeams)
 watch(() => adding.value.country, loadTeams)
 
-onMounted(async () => {
-  const competitions = await api.getCompetitions({ type: 'CONTINENTAL_CUP' })
-  const current = Math.max(...competitions.map(c => c.season), new Date().getFullYear())
-  slots.value = await api.getEuropeanSlots()
-  season.value = slots.value[0]?.season ?? current + 1
-  loaded.value = true
-})
+function load() {
+  return runLoad(async () => {
+    const competitions = await api.getCompetitions({ type: 'CONTINENTAL_CUP' })
+    const current = Math.max(...competitions.map(c => c.season), new Date().getFullYear())
+    slots.value = await api.getEuropeanSlots()
+    season.value = slots.value[0]?.season ?? current + 1
+  })
+}
+
+onMounted(load)
 </script>
 
 <style scoped>

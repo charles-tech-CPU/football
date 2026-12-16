@@ -54,7 +54,12 @@ import { currentSeason } from './utils/archives'
 const season = ref(2027)
 const seasonLabel = computed(() => `${season.value - 1}-${season.value}`)
 onMounted(async () => {
-  season.value = currentSeason(await api.getCompetitions({ type: 'CONTINENTAL_CUP' })) ?? season.value
+  try {
+    season.value = currentSeason(await api.getCompetitions({ type: 'CONTINENTAL_CUP' })) ?? season.value
+  } catch (e) {
+    // Libelle accessoire : chaque page affiche sa propre erreur de chargement.
+    console.warn('[app] saison en cours indisponible, libelle par defaut conserve', e?.message)
+  }
 })
 
 // Un seul onglet "International" pour ses trois sous-pages (cf. InternationalNav).

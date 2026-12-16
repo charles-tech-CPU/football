@@ -4,6 +4,8 @@
     l'adversaire (qualification d'office en coupe) et quitte la liste une fois enregistré.
   </p>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <table v-if="upcoming.length">
     <thead>
       <tr>
@@ -58,7 +60,7 @@
     <button type="button" :disabled="saving" @click="saveAll">Enregistrer tout ({{ dirtyMatches.length }})</button>
     <span class="bulk-save-hint">Entrée dans une case de score passe à la suivante.</span>
   </div>
-  <p v-else-if="loaded" class="empty-state">Tous les matchs de cette compétition ont été joués.</p>
+  <p v-else-if="loaded && !loadError && !upcoming.length" class="empty-state">Tous les matchs de cette compétition ont été joués.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
   <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
@@ -67,6 +69,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
+import LoadStatus from './LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import MatchDateTimeCells from './MatchDateTimeCells.vue'
 import MatchScoreCells from './MatchScoreCells.vue'
 import MatchStatusSelect from './MatchStatusSelect.vue'
@@ -90,7 +94,7 @@ const props = defineProps({
 
 const matches = ref([])
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger les matchs à venir.')
 
 const sortedTeams = computed(() => teams.value.slice().sort((a, b) => a.name.localeCompare(b.name)))
 
@@ -115,18 +119,18 @@ const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, sav
   reload: load
 })
 
-async function load() {
-  loaded.value = false
+function load() {
   const competitionId = Number(props.competitionId)
-  const [matchList, teamList] = await Promise.all([
-    api.getMatchesByCompetition(competitionId),
-    api.getTeams({ competitionId })
-  ])
-  matches.value = matchList
-  teams.value = teamList
-  resetEdits(matches.value)
-  loaded.value = true
-  void loadPredictions(matches.value)
+  return runLoad(async () => {
+    const [matchList, teamList] = await Promise.all([
+      api.getMatchesByCompetition(competitionId),
+      api.getTeams({ competitionId })
+    ])
+    matches.value = matchList
+    teams.value = teamList
+    resetEdits(matches.value)
+    void loadPredictions(matches.value)
+  })
 }
 
 watch(() => props.competitionId, load)

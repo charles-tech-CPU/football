@@ -108,6 +108,7 @@
 // Cloture de fin de saison d'un championnat ou d'une coupe nationale (cf. CompetitionClosureService) :
 // classement final fige, palmares, matchs en lecture seule.
 import { computed, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
 import NextSeasonPanel from './NextSeasonPanel.vue'
@@ -155,10 +156,9 @@ async function load() {
     // Sans ce message, le panneau disparaissait sans explication (ex. backend pas a jour : 404).
     state.value = null
     const status = e.response?.status
-    loadError.value = e.response?.data?.error
-      ?? (status === 404
-        ? 'le serveur ne connaît pas la clôture (HTTP 404) : backend à recompiler et redémarrer.'
-        : `erreur ${status ?? 'réseau'} lors du chargement.`)
+    loadError.value = status === 404 && !e.response?.data?.error
+      ? 'le serveur ne connaît pas la clôture (HTTP 404) : backend à recompiler et redémarrer.'
+      : apiErrorMessage(e, 'erreur lors du chargement.')
     return
   }
   state.value = closure
@@ -187,7 +187,7 @@ async function run(action) {
     state.value = await action()
     emit('changed')
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la clôture.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la clôture.')
   } finally {
     busy.value = false
   }

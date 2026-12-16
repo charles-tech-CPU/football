@@ -25,7 +25,8 @@ export function useStandingsImpact() {
     if (scopes.length) {
       try {
         before = await snapshot(scopes)
-      } catch {
+      } catch (e) {
+        console.warn('[impact] classement avant saisie indisponible, encart ignore', e?.message)
         before = null
       }
     }
@@ -37,7 +38,8 @@ export function useStandingsImpact() {
     }
     try {
       impact.value = computeImpact(done, before, await snapshot(scopesFor(done)))
-    } catch {
+    } catch (e) {
+      console.warn('[impact] classement apres saisie indisponible, encart ignore', e?.message)
       impact.value = []
     }
     return saved

@@ -58,6 +58,7 @@
 // Saison suivante d'un championnat cloture (cf. NextSeasonService) : clubs maintenus, promus (crees
 // au besoin, avec leur logo) et coupe nationale.
 import { computed, onMounted, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
 import TeamSelect from './TeamSelect.vue'
@@ -112,7 +113,7 @@ async function createTeam(name) {
     promoted.value = [...promoted.value, team]
     pick.value = null
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la création du club.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la création du club.')
   }
 }
 
@@ -127,14 +128,18 @@ async function create() {
     })
     emit('created', created)
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la création de la saison.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la création de la saison.')
   } finally {
     busy.value = false
   }
 }
 
 onMounted(async () => {
-  countryTeams.value = await api.getTeams({ country: country.value })
+  try {
+    countryTeams.value = await api.getTeams({ country: country.value })
+  } catch (e) {
+    error.value = apiErrorMessage(e, `Impossible de charger les clubs (${country.value}) à inscrire.`)
+  }
 })
 </script>
 

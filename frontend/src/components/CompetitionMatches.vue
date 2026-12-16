@@ -7,6 +7,8 @@
     @team-created="reloadTeams"
   />
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <div v-if="anomalies" class="calendar-check">
     <strong>⚠️ Calendrier incohérent</strong>
     <ul>
@@ -99,7 +101,7 @@
       </tr>
     </tbody>
   </table>
-  <p v-else-if="loaded" class="empty-state">Aucun match pour ce filtre.</p>
+  <p v-else-if="loaded && !loadError" class="empty-state">Aucun match pour ce filtre.</p>
 
   <p v-if="error" class="error-text">{{ error }}</p>
   <StandingsImpact :impact="impact" @close="dismissImpact" />
@@ -107,8 +109,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
+import LoadStatus from './LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import MatchCreationBar from './MatchCreationBar.vue'
 import { deleteConfirmMessage, isDecided, teamChangeLines } from '../utils/matchEdit'
 import { formatTime } from '../utils/format'
@@ -132,7 +137,7 @@ const props = defineProps({
 
 const matches = ref([])
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger les matchs de la compétition.')
 const error = ref('')
 // Pronostics maison (championnat) : verdict ✓ / ✗ une fois le match joue.
 const { predictions, loadPredictions } = usePredictions()
@@ -206,8 +211,11 @@ function applySwapped(swapped) {
   void loadPredictions(matches.value)
 }
 
-async function load() {
-  loaded.value = false
+function load() {
+  return runLoad(fetchMatches)
+}
+
+async function fetchMatches() {
   roundFilter.value = ''
   page.value = 0
   const competitionId = Number(props.competitionId)
@@ -227,12 +235,15 @@ async function load() {
   for (const m of matchList) {
     edits[m.id] = { team1Id: m.team1Id, team2Id: m.team2Id, score1: m.score1, score2: m.score2 }
   }
-  loaded.value = true
 }
 
 // Un club vient d'etre cree : on recharge la liste proposee dans les formulaires.
 async function reloadTeams() {
-  teams.value = await api.getTeams({ competitionId: Number(props.competitionId) })
+  try {
+    teams.value = await api.getTeams({ competitionId: Number(props.competitionId) })
+  } catch (e) {
+    error.value = apiErrorMessage(e, 'Impossible de recharger la liste des clubs.')
+  }
 }
 
 const sortedTeams = computed(() => teams.value.slice().sort((a, b) => a.name.localeCompare(b.name)))
@@ -268,7 +279,7 @@ async function saveScore(match) {
     }))
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du score.")
   }
 }
 
@@ -279,7 +290,7 @@ async function deleteMatch(match) {
     await api.deleteMatch(match.id)
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la suppression du match.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la suppression du match.')
   }
 }
 

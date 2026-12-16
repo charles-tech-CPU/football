@@ -27,6 +27,8 @@ from pathlib import Path
 from wikitables import wikitables
 
 USER_AGENT = 'FootResults-palmares/1.0 (import local)'
+# Delai d'un appel a Wikipedia : sans lui, une connexion bloquee fige l'import indefiniment.
+HTTP_TIMEOUT_S = 60
 
 # Pays (libelle de l'appli) -> (page des champions, page de la coupe). Plusieurs pages possibles
 # (liste separee par " + ") quand l'historique est reparti sur plusieurs articles ; "Page#0,2"
@@ -230,12 +232,16 @@ def download(url, attempts=5):
     req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     for attempt in range(attempts):
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
                 return resp.read()
         except urllib.error.HTTPError as e:
             if e.code != 429 or attempt == attempts - 1:
+                print(f'Echec HTTP {e.code} sur {url} (essai {attempt + 1}/{attempts})', file=sys.stderr)
                 raise
             time.sleep(20 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError) as e:
+            print(f'Echec reseau sur {url} (delai {HTTP_TIMEOUT_S} s) : {e}', file=sys.stderr)
+            raise
 
 
 # --- Extraction -----------------------------------------------------------------------------

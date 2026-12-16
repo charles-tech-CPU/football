@@ -1123,6 +1123,29 @@ form.inline {
   opacity: 0.5;
 }
 
+/* Chargement et erreur de chargement (cf. LoadStatus.vue), distincts de l'etat vide. */
+.loading-state {
+  color: var(--text-muted);
+  padding: 24px;
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.load-error {
+  color: var(--danger);
+  padding: 20px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  margin-bottom: 24px;
+}
+
+.load-error p {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
 details.add-form {
   margin-bottom: 24px;
 }

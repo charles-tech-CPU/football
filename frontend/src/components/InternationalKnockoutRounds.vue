@@ -80,6 +80,7 @@
 // non, saisie du score (tirs au but compris), ajout et suppression d'un match. La ligue de chaque
 // selection (A1, B3...) est rappelee pour lire les barrages entre ligues.
 import { computed, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 import TeamSelect from './TeamSelect.vue'
@@ -176,7 +177,7 @@ async function run(action) {
     emit('saved')
     return true
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement.")
     return false
   } finally {
     busy.value = false

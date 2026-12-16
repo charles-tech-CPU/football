@@ -28,6 +28,7 @@
 // Gestion des rivalites entre clubs (cf. RivalryService) : liste filtrable, ajout, suppression.
 // Chargee a la premiere ouverture du panneau.
 import { computed, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 import TeamSelect from './TeamSelect.vue'
@@ -60,7 +61,7 @@ async function load() {
     rivalries.value = await api.getRivalries()
     loaded = true
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors du chargement des rivalités.'
+    error.value = apiErrorMessage(e, 'Erreur lors du chargement des rivalités.')
   }
 }
 
@@ -77,7 +78,7 @@ async function run(action) {
     emit('changed')
     return true
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement.")
     return false
   } finally {
     busy.value = false

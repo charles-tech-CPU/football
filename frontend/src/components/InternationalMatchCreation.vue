@@ -20,6 +20,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import AppModal from './AppModal.vue'
 import TeamSelect from './TeamSelect.vue'
@@ -69,7 +70,7 @@ async function submit() {
     showModal.value = false
     emit('match-created')
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la création du match.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la création du match.')
   }
 }
 </script>

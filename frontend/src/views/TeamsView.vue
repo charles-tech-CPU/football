@@ -8,6 +8,8 @@
     <input v-model="search" aria-label="Filtrer par nom ou pays" placeholder="Filtrer par nom ou pays..." />
   </div>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <table v-if="filtered.length">
     <thead>
       <tr>
@@ -33,8 +35,10 @@
       </tr>
     </tbody>
   </table>
-  <p v-else-if="loaded" class="empty-state">Aucune équipe ne correspond à ce filtre.</p>
-  <p v-if="loaded">{{ teams.length }} équipes au total.</p>
+  <p v-else-if="loaded && !loadError" class="empty-state">
+    {{ teams.length ? 'Aucune équipe ne correspond à ce filtre.' : 'Aucune équipe pour l’instant : ajoute la première ci-dessous.' }}
+  </p>
+  <p v-if="loaded && !loadError">{{ teams.length }} équipes au total.</p>
 
   <h2>Ajouter une équipe</h2>
   <form class="inline" @submit.prevent="submit">
@@ -63,15 +67,18 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
 import TeamSelect from '../components/TeamSelect.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import { canonicalCountry } from '../utils/countryFlags'
 import { teamCountryStyle } from '../utils/teamColors'
 
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger les équipes.')
 const error = ref('')
 const search = ref('')
 const form = reactive({ name: '', country: '' })
@@ -93,9 +100,10 @@ function chipStyle(country) {
   return { backgroundColor: bg, color: fg }
 }
 
-async function load() {
-  teams.value = await api.getTeams()
-  loaded.value = true
+function load() {
+  return runLoad(async () => {
+    teams.value = await api.getTeams()
+  })
 }
 
 async function submit() {
@@ -106,7 +114,7 @@ async function submit() {
     form.country = ''
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de la création."
+    error.value = apiErrorMessage(e, "Erreur lors de la création.")
   }
 }
 
@@ -126,7 +134,7 @@ async function submitMerge() {
     mergeForm.targetId = ''
     await load()
   } catch (e) {
-    mergeError.value = e.response?.data?.error ?? 'Erreur lors de la fusion.'
+    mergeError.value = apiErrorMessage(e, 'Erreur lors de la fusion.')
   }
 }
 

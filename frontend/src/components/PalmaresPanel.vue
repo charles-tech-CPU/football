@@ -1,4 +1,5 @@
 <template>
+  <LoadStatus :loading="loading" :error="loadError" @retry="retry" />
   <div class="filters">
     <select v-model="scope" aria-label="Pays">
       <option v-for="s in scopes" :key="s" :value="s">{{ s === EUROPE ? "Coupes d'Europe" : s }}</option>
@@ -59,7 +60,8 @@
       ({{ active?.seasons.length }} saisons) ; 2e et 3e quand la source les donne.
     </p>
   </template>
-  <p v-else-if="palmares" class="empty-state">Pas de palmarès pour ce pays.</p>
+  <p v-else-if="palmares && !loadError" class="empty-state">Pas de palmarès pour ce pays.</p>
+  <p v-else-if="loaded && !loadError && !scopes.length" class="empty-state">Aucun palmarès enregistré pour l'instant.</p>
 </template>
 
 <script setup>
@@ -68,6 +70,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
 import PalmaresClub from './PalmaresClub.vue'
+import LoadStatus from './LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 
 const EUROPE = 'Europe'
 // Pays affiche a l'ouverture (a defaut, le premier de la liste : l'Europe).
@@ -87,16 +91,33 @@ const clubCountry = computed(() => (isEurope.value ? null : scope.value))
 const hasRunnerUp = computed(() => active.value?.seasons.some(s => s.runnerUp) ?? false)
 const hasThird = computed(() => active.value?.seasons.some(s => s.third) ?? false)
 
-watch(scope, async value => {
-  if (!value) return
-  palmares.value = await api.getPalmares(value)
-  kind.value = palmares.value.competitions[0]?.kind ?? null
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger le palmarès.')
+
+function loadPalmares(value) {
+  return run(async () => {
+    palmares.value = null
+    palmares.value = await api.getPalmares(value)
+    kind.value = palmares.value.competitions[0]?.kind ?? null
+  })
+}
+
+function loadScopes() {
+  return run(async () => {
+    scopes.value = await api.getPalmaresScopes()
+    scope.value = scopes.value.includes(DEFAULT_SCOPE) ? DEFAULT_SCOPE : scopes.value[0] ?? null
+  })
+}
+
+// Reessai : la liste des pays si elle n'a pas pu etre lue, sinon le palmares du pays choisi.
+function retry() {
+  return scope.value ? loadPalmares(scope.value) : loadScopes()
+}
+
+watch(scope, value => {
+  if (value) void loadPalmares(value)
 })
 
-onMounted(async () => {
-  scopes.value = await api.getPalmaresScopes()
-  scope.value = scopes.value.includes(DEFAULT_SCOPE) ? DEFAULT_SCOPE : scopes.value[0] ?? null
-})
+onMounted(loadScopes)
 </script>
 
 <style scoped>

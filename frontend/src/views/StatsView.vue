@@ -113,11 +113,13 @@
     </template>
     <p v-else-if="stats" class="empty-state">Aucun match joué.</p>
   </template>
+  <p v-if="loading" class="loading-state" role="status">Chargement…</p>
   <p v-if="error" class="error-text">{{ error }}</p>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import PalmaresPanel from '../components/PalmaresPanel.vue'
@@ -149,6 +151,7 @@ const competitionId = ref(null)
 const competitionStats = ref(null)
 const allLeagues = ref(null)
 const error = ref('')
+const loading = ref(false)
 const groupKey = ref('tous')
 const countryRanking = ref([])
 const sortKey = ref('goalsPerMatch')
@@ -200,11 +203,14 @@ function sortBy(key) {
 
 async function loadCompetition() {
   error.value = ''
+  loading.value = true
   try {
     competitionStats.value = await api.getCompetitionStats(competitionId.value)
   } catch (e) {
     competitionStats.value = null
-    error.value = e.response?.data?.error ?? 'Impossible de charger les statistiques.'
+    error.value = apiErrorMessage(e, 'Impossible de charger les statistiques.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -215,12 +221,15 @@ function groupTitle(group) {
 
 async function loadAllLeagues() {
   error.value = ''
+  loading.value = true
   try {
     if (!countryRanking.value.length) countryRanking.value = await api.getCountryUefaRankings()
     const group = LEAGUE_GROUPS.find(g => g.key === groupKey.value)
     allLeagues.value = await api.getAllLeaguesStats(groupCountries(group, countryRanking.value))
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger les statistiques.'
+    error.value = apiErrorMessage(e, 'Impossible de charger les statistiques.')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -231,7 +240,15 @@ watch(activeTab, tab => {
 watch(groupKey, loadAllLeagues)
 
 onMounted(async () => {
-  competitions.value = await api.getCompetitions()
+  loading.value = true
+  try {
+    competitions.value = await api.getCompetitions()
+  } catch (e) {
+    error.value = apiErrorMessage(e, 'Impossible de charger la liste des compétitions (recharge la page).')
+    return
+  } finally {
+    loading.value = false
+  }
   const first = groups.value[0]?.competitions.find(c => c.country === 'France') ?? groups.value[0]?.competitions[0]
   if (first) {
     competitionId.value = first.id

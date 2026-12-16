@@ -15,7 +15,8 @@
     </div>
   </section>
 
-  <p v-if="error" class="error-text">{{ error }}</p>
+  <LoadStatus v-if="!status" :loading="!error" :error="error" @retry="load" />
+  <p v-else-if="error" class="error-text">{{ error }}</p>
 
   <template v-if="status">
     <h2>
@@ -105,7 +106,9 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
+import LoadStatus from '../components/LoadStatus.vue'
 import TeamSelect from '../components/TeamSelect.vue'
 import { groupLogs, RUN_STATUS, slotLabel } from '../utils/flashscore.js'
 
@@ -139,7 +142,7 @@ async function load() {
       if (l.kind === 'UNKNOWN_TEAM' && !l.linkedTeamName) void loadTeams(l.competitionId)
     }
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger l’état de l’import FlashScore.'
+    error.value = apiErrorMessage(e, 'Impossible de charger l’état de l’import FlashScore.')
   }
 }
 
@@ -148,8 +151,9 @@ async function loadTeams(competitionId) {
   teamsByCompetition[competitionId] = []
   try {
     teamsByCompetition[competitionId] = await api.getTeams({ competitionId })
-  } catch {
+  } catch (e) {
     delete teamsByCompetition[competitionId]
+    error.value = apiErrorMessage(e, 'Impossible de charger les clubs à associer.')
   }
 }
 
@@ -160,7 +164,7 @@ async function act(action, failure) {
     await action()
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? failure
+    error.value = apiErrorMessage(e, failure)
   } finally {
     busy.value = false
   }
@@ -194,7 +198,7 @@ async function runNow() {
   try {
     await api.runFlashscoreImport()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de lancer l’import.'
+    error.value = apiErrorMessage(e, 'Impossible de lancer l’import.')
   } finally {
     starting.value = false
   }

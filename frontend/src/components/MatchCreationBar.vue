@@ -29,6 +29,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import AppModal from './AppModal.vue'
 import TeamSelect from './TeamSelect.vue'
@@ -77,7 +78,7 @@ async function submitMatch() {
     showMatchModal.value = false
     emit('match-created')
   } catch (e) {
-    matchError.value = e.response?.data?.error ?? 'Erreur lors de la création du match.'
+    matchError.value = apiErrorMessage(e, 'Erreur lors de la création du match.')
   }
 }
 
@@ -89,7 +90,7 @@ async function submitNewTeam() {
     showTeamModal.value = false
     emit('team-created')
   } catch (e) {
-    teamError.value = e.response?.data?.error ?? 'Erreur lors de la création du club.'
+    teamError.value = apiErrorMessage(e, 'Erreur lors de la création du club.')
   }
 }
 </script>

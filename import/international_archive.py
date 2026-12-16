@@ -38,6 +38,8 @@ from wikitables import wikitables
 
 FIRST_VERSION = 126
 USER_AGENT = 'FootResults-history/1.0 (import local)'
+# Delai d'un appel a Wikipedia : sans lui, une connexion bloquee fige l'import indefiniment.
+HTTP_TIMEOUT_S = 60
 
 # Selections disparues absentes d'international_history_data (le jeu de donnees donne aux autres
 # leur nom actuel : "Russia" pour l'URSS, "Germany" pour la RFA...). La Tchecoslovaquie et la
@@ -210,17 +212,22 @@ def cache_file(cache, title):
 
 
 def download(url, attempts=6):
+    """Contenu de l'URL, None si la page n'existe pas (404) ; reessaie sur HTTP 429."""
     req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     for attempt in range(attempts):
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
                 return resp.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
             if e.code != 429 or attempt == attempts - 1:
+                print(f'Echec HTTP {e.code} sur {url} (essai {attempt + 1}/{attempts})', file=sys.stderr)
                 raise
             time.sleep(20 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError) as e:
+            print(f'Echec reseau sur {url} (delai {HTTP_TIMEOUT_S} s) : {e}', file=sys.stderr)
+            raise
     return None
 
 

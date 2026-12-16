@@ -5,6 +5,8 @@
     <p class="section-intro">Tous les matchs reportés ou suspendus, toutes compétitions confondues.</p>
   </section>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <div v-if="matches.length" class="table-scroll">
   <table>
     <thead>
@@ -55,7 +57,7 @@
     </tbody>
   </table>
   </div>
-  <p v-else-if="loaded" class="empty-state">Aucun match reporté ou suspendu pour l'instant.</p>
+  <p v-else-if="loaded && !loadError" class="empty-state">Aucun match reporté ou suspendu pour l'instant.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
   <StandingsImpact :impact="impact" @close="dismissImpact" />
 </template>
@@ -64,6 +66,8 @@
 import { onMounted, ref } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import MatchDateTimeCells from '../components/MatchDateTimeCells.vue'
 import MatchScoreCells from '../components/MatchScoreCells.vue'
 import MatchStatusSelect from '../components/MatchStatusSelect.vue'
@@ -75,7 +79,7 @@ import StandingsImpact from '../components/StandingsImpact.vue'
 
 const matches = ref([])
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les matchs reportés ou suspendus.')
 const { edits, error, resetEdits, rowClass, saveMatch, deleteMatch, impact, dismissImpact } = useMatchEdits({ teams, reload: load })
 
 // Clubs du pays de la competition du match (tous pour une coupe d'Europe), cf. utils/matchEdit.
@@ -83,16 +87,16 @@ function teamOptionsFor(m, currentId) {
   return teamOptionsAmong(teams.value, m.competitionCountry, currentId)
 }
 
-async function load() {
-  loaded.value = false
-  const [matchList, teamList] = await Promise.all([
-    api.getPostponedMatches(),
-    api.getTeams()
-  ])
-  matches.value = matchList
-  teams.value = teamList
-  resetEdits(matches.value)
-  loaded.value = true
+function load() {
+  return run(async () => {
+    const [matchList, teamList] = await Promise.all([
+      api.getPostponedMatches(),
+      api.getTeams()
+    ])
+    matches.value = matchList
+    teams.value = teamList
+    resetEdits(matches.value)
+  })
 }
 
 onMounted(load)

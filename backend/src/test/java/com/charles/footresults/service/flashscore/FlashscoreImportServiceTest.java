@@ -1,6 +1,8 @@
 package com.charles.footresults.service.flashscore;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 @ExtendWith(MockitoExtension.class)
 class FlashscoreImportServiceTest {
@@ -50,6 +53,10 @@ class FlashscoreImportServiceTest {
 
     private final List<String> fetched = new ArrayList<>();
     private final List<FlashscoreLog> logs = new ArrayList<>();
+    private final List<FlashscoreRun> savedRuns = new ArrayList<>();
+    /** Base coupee apres l'enregistrement du debut de l'import. */
+    private boolean databaseDownAfterStart;
+
     private FlashscoreImportService service;
     private Competition france;
     private Competition espagne;
@@ -88,7 +95,10 @@ class FlashscoreImportServiceTest {
             FlashscoreRun r = i.getArgument(0);
             if (r.getId() == null) {
                 r.setId(7L);
+            } else if (databaseDownAfterStart) {
+                throw new DataAccessResourceFailureException("connexion perdue");
             }
+            savedRuns.add(r);
             return r;
         });
         lenient().when(logRepository.save(any())).thenAnswer(i -> {
@@ -119,6 +129,29 @@ class FlashscoreImportServiceTest {
             assertThat(l.getMessage()).contains("HTTP 403");
         });
         verify(syncService, never()).sync(eq(espagne), anyList(), any());
+        assertThat(service.isRunning()).isFalse();
+    }
+
+    @Test
+    void unePanneEnCoursDImportLeMarqueEnEchecSansFaireTomberLeFil() {
+        when(syncService.sync(eq(france), anyList(), eq(7L))).thenReturn(new FlashscoreSyncService.Counts(0, 0, 0));
+        databaseDownAfterStart = true;
+
+        // Lancement manuel (fil a part) : la panne est tracee, pas propagee hors du fil.
+        assertThatCode(service::runImportLogged).doesNotThrowAnyException();
+
+        FlashscoreRun run = savedRuns.getFirst();
+        assertThat(run.getStatus()).isEqualTo(FlashscoreImportService.FAILED);
+        assertThat(run.getFinishedAt()).isNotNull();
+        assertThat(service.isRunning()).isFalse();
+    }
+
+    @Test
+    void unePanneEnCoursDImportRemonteALAppelant() {
+        when(syncService.sync(eq(france), anyList(), eq(7L))).thenReturn(new FlashscoreSyncService.Counts(0, 0, 0));
+        databaseDownAfterStart = true;
+
+        assertThatThrownBy(service::runImport).isInstanceOf(DataAccessResourceFailureException.class);
         assertThat(service.isRunning()).isFalse();
     }
 

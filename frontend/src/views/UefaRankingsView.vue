@@ -27,6 +27,8 @@
     <button class="tab-btn" :class="{ active: activeTab === 'evolution' }" @click="activeTab = 'evolution'">Évolution</button>
   </div>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <template v-if="activeTab === 'evolution'">
     <div class="tab-bar sub-tab-bar">
       <button class="tab-btn" :class="{ active: historyKind === 'club' }" @click="setHistoryKind('club')">Club</button>
@@ -61,6 +63,9 @@
         recalculé à chaque date de match européen joué cette saison.
       </p>
       <UefaHistoryChart v-if="history.length" :points="history" :title="historySelection.name" />
+      <p v-else-if="historyError" class="error-text">{{ historyError }}</p>
+      <p v-else-if="historyLoading" class="loading-state" role="status">Chargement…</p>
+      <p v-else class="empty-state">Pas encore d'historique pour {{ historySelection.name }}.</p>
     </template>
     <p v-else class="empty-state">Choisis un {{ historyKind === 'club' ? 'club' : 'pays' }} pour afficher l'évolution de son coefficient.</p>
   </template>
@@ -105,7 +110,7 @@
         </tbody>
       </table>
     </div>
-    <p v-else-if="loaded" class="empty-state">Aucun classement disponible.</p>
+    <p v-else-if="loaded && !loadError" class="empty-state">Aucun classement disponible.</p>
   </template>
 
   <template v-else>
@@ -150,7 +155,7 @@
         </tbody>
       </table>
     </div>
-    <p v-else-if="loaded" class="empty-state">Aucun classement disponible.</p>
+    <p v-else-if="loaded && !loadError" class="empty-state">Aucun classement disponible.</p>
 
     <ul v-if="countries.length" class="standings-legend">
       <li><span class="legend-swatch legend-blue"></span>Encore un club en Ligue des Champions</li>
@@ -166,6 +171,9 @@ import { computed, onMounted, ref } from 'vue'
 import api from '../services/api'
 import TeamLogo from '../components/TeamLogo.vue'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
+import { apiErrorMessage } from '../utils/apiError'
 import UefaHistoryChart from '../components/UefaHistoryChart.vue'
 import RankMove from '../components/RankMove.vue'
 import { gapToPrevious } from '../utils/ranking'
@@ -173,7 +181,9 @@ import { gapToPrevious } from '../utils/ranking'
 const activeTab = ref('clubs')
 const clubs = ref([])
 const countries = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les classements UEFA.')
+const historyLoading = ref(false)
+const historyError = ref('')
 
 const MAX_SUGGESTIONS = 8
 const historyKind = ref('club')
@@ -203,11 +213,21 @@ async function selectHistory(candidate) {
   historySelection.value = candidate
   historyQuery.value = candidate.name
   history.value = []
-  const points = historyKind.value === 'club'
-    ? await api.getClubUefaHistory(candidate.id)
-    : await api.getCountryUefaHistory(candidate.id)
-  // Ignore une reponse arrivee apres un autre choix.
-  if (historySelection.value === candidate) history.value = points
+  historyError.value = ''
+  historyLoading.value = true
+  try {
+    const points = historyKind.value === 'club'
+      ? await api.getClubUefaHistory(candidate.id)
+      : await api.getCountryUefaHistory(candidate.id)
+    // Ignore une reponse arrivee apres un autre choix.
+    if (historySelection.value === candidate) history.value = points
+  } catch (e) {
+    if (historySelection.value === candidate) {
+      historyError.value = apiErrorMessage(e, `Impossible de charger l'évolution de ${candidate.name}.`)
+    }
+  } finally {
+    if (historySelection.value === candidate) historyLoading.value = false
+  }
 }
 
 function formatNumber(v) {
@@ -232,15 +252,15 @@ function rowClass(c) {
   return COLOR_ROW_CLASS[c.colorCode] ?? ''
 }
 
-async function load() {
-  loaded.value = false
-  const [clubList, countryList] = await Promise.all([
-    api.getClubUefaRankings(),
-    api.getCountryUefaRankings()
-  ])
-  clubs.value = clubList
-  countries.value = countryList
-  loaded.value = true
+function load() {
+  return run(async () => {
+    const [clubList, countryList] = await Promise.all([
+      api.getClubUefaRankings(),
+      api.getCountryUefaRankings()
+    ])
+    clubs.value = clubList
+    countries.value = countryList
+  })
 }
 
 onMounted(load)

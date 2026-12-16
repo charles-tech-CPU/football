@@ -43,13 +43,15 @@
         </tbody>
       </table>
     </div>
-    <p v-else-if="loaded" class="empty-state">Aucun match de championnat pronostiqué et joué pour l'instant.</p>
+    <p v-else-if="!loaded" class="loading-state" role="status">Chargement…</p>
+    <p v-else-if="!error" class="empty-state">Aucun match de championnat pronostiqué et joué pour l'instant.</p>
     <p v-if="error" class="error-text">{{ error }}</p>
   </section>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 
@@ -76,7 +78,7 @@ onMounted(async () => {
   try {
     rows.value = await api.getPredictionAccuracy()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger le bilan des pronostics.'
+    error.value = apiErrorMessage(e, 'Impossible de charger le bilan des pronostics.')
   } finally {
     loaded.value = true
   }

@@ -21,6 +21,8 @@
     <span v-if="filteredMatches.length" class="page-info">{{ filteredMatches.length }} match{{ filteredMatches.length > 1 ? 's' : '' }}</span>
   </div>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <div v-if="filteredMatches.length" class="table-scroll">
     <table>
       <thead>
@@ -73,7 +75,7 @@
       </tbody>
     </table>
   </div>
-  <p v-else-if="loaded" class="empty-state">
+  <p v-else-if="loaded && !loadError" class="empty-state">
     Aucun match programmé pour cette confédération pour la saison 2026-2027{{ confederationFilter !== 'all' ? " ('" + confederationLabel + "')" : '' }}.
   </p>
 
@@ -89,6 +91,8 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import InternationalMatchCreation from '../components/InternationalMatchCreation.vue'
 import InternationalNav from '../components/InternationalNav.vue'
 import MatchDateTimeCells from '../components/MatchDateTimeCells.vue'
@@ -102,7 +106,7 @@ import { CONFEDERATIONS, confederationForCompetitionCode, confederationBadgeClas
 const matches = ref([])
 // Tous les matchs de la saison (joues compris) : competitions et selections du formulaire d'ajout.
 const allMatches = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger le calendrier international.')
 const confederationFilter = ref('all')
 
 const confederationLabel = computed(() => CONFEDERATIONS.find(c => c.code === confederationFilter.value)?.label ?? '')
@@ -121,21 +125,23 @@ async function fetchUpcoming() {
   return allMatches.value.filter(m => !isPlayed(m))
 }
 
-async function load() {
-  loaded.value = false
-  matches.value = await fetchUpcoming()
-  resetEdits(matches.value)
-  loaded.value = true
+function load() {
+  return run(async () => {
+    matches.value = await fetchUpcoming()
+    resetEdits(matches.value)
+  })
 }
 
 // Apres un enregistrement : on garde l'ordre affiche (sinon un match dont on change
 // l'heure "saute" ailleurs dans la liste, retriee par date/heure) ; seul un match dont
 // le score vient d'etre saisi disparait.
-async function reloadKeepingOrder() {
+function reloadKeepingOrder() {
   const position = new Map(matches.value.map((m, i) => [m.id, i]))
-  const fresh = await fetchUpcoming()
-  matches.value = fresh.toSorted((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity))
-  resetEdits(matches.value)
+  return run(async () => {
+    const fresh = await fetchUpcoming()
+    matches.value = fresh.toSorted((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity))
+    resetEdits(matches.value)
+  })
 }
 
 onMounted(load)

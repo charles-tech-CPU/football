@@ -11,6 +11,8 @@
 
   <InternationalNav />
 
+  <LoadStatus :loading="loading" :error="loadError" label="Calcul du classement…" @retry="load" />
+
   <div v-if="rows.length" class="filters">
     <select v-model="confederation" aria-label="Filtrer par confédération">
       <option value="">Toutes les confédérations</option>
@@ -77,7 +79,7 @@
   <button v-if="filteredRows.length > COLLAPSED_ROWS" type="button" class="show-all" @click="expanded = !expanded">
     {{ expanded ? 'Réduire' : `Tout afficher (${filteredRows.length})` }}
   </button>
-  <p v-if="loaded && !rows.length" class="empty-state">Aucun match international joué.</p>
+  <p v-if="loaded && !loadError && !rows.length" class="empty-state">Aucun match international joué.</p>
   <p v-else-if="loaded && !filteredRows.length" class="empty-state">Aucune sélection ne correspond à ces filtres.</p>
 
   <details class="method">
@@ -136,6 +138,8 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import InternationalNav from '../components/InternationalNav.vue'
 import RankMove from '../components/RankMove.vue'
 import { CONFEDERATIONS } from '../utils/confederations'
@@ -154,7 +158,7 @@ const START_TIERS = [
 ]
 
 const rows = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger le classement mondial.')
 const confederation = ref('')
 const search = ref('')
 const expanded = ref(false)
@@ -174,10 +178,13 @@ const filteredRows = computed(() => {
 
 const limitedRows = computed(() => (expanded.value ? filteredRows.value : filteredRows.value.slice(0, COLLAPSED_ROWS)))
 
-onMounted(async () => {
-  rows.value = await api.getInternationalRanking()
-  loaded.value = true
-})
+function load() {
+  return run(async () => {
+    rows.value = await api.getInternationalRanking()
+  })
+}
+
+onMounted(load)
 </script>
 
 <style scoped>

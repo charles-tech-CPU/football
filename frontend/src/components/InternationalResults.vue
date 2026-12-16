@@ -94,6 +94,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 import StandingsImpact from './StandingsImpact.vue'
@@ -263,7 +264,7 @@ async function confirmEdit() {
     editing.value = null
     emit('saved')
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du score.")
   }
 }
 </script>

@@ -11,6 +11,14 @@
 
   <InternationalNav />
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+  <LoadStatus
+    v-if="loaded && comp && (compError || !loadedIds.has(comp.id))"
+    :loading="!compError"
+    :error="compError"
+    @retry="loadFor(comp)"
+  />
+
   <template v-if="families.length">
     <div class="tab-bar" aria-label="Compétition">
       <button
@@ -106,7 +114,7 @@
       />
     </div>
   </template>
-  <p v-else-if="loaded" class="empty-state">Aucune compétition de sélections.</p>
+  <p v-else-if="loaded && !loadError" class="empty-state">Aucune compétition de sélections.</p>
 </template>
 
 <script setup>
@@ -116,6 +124,9 @@ import api from '../services/api'
 import StandingsTable from '../components/StandingsTable.vue'
 import InternationalResults from '../components/InternationalResults.vue'
 import InternationalNav from '../components/InternationalNav.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
+import { apiErrorMessage } from '../utils/apiError'
 import InternationalBilan from '../components/InternationalBilan.vue'
 import InternationalKnockoutRounds from '../components/InternationalKnockoutRounds.vue'
 import { matchGroupResolver } from '../utils/internationalRounds'
@@ -135,7 +146,9 @@ const activeView = ref('classement')
 const selectedId = ref(null)
 // Onglet "Bilan" de la competition (toutes editions), dans l'URL (?bilan=1).
 const showBilan = ref(route.query.bilan === '1')
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les compétitions de sélections.')
+// Echec du chargement de la competition affichee (classement + matchs).
+const compError = ref('')
 
 const currentSeason = computed(() => Math.max(...competitions.value.map(c => c.season ?? 0)))
 const families = computed(() => internationalFamilies(competitions.value, currentSeason.value))
@@ -172,7 +185,14 @@ function selectEdition(edition) {
 // Classement + matchs (pour l'onglet Resultats), recharges ensemble pour que la grille des
 // resultats suive toujours l'ordre du classement.
 async function loadFor(c) {
-  const [standings, matches] = await Promise.all([api.getStandings(c.id), api.getMatchesByCompetition(c.id)])
+  compError.value = ''
+  let standings, matches
+  try {
+    ;[standings, matches] = await Promise.all([api.getStandings(c.id), api.getMatchesByCompetition(c.id)])
+  } catch (e) {
+    compError.value = apiErrorMessage(e, `Impossible de charger ${c.name}.`)
+    return
+  }
   standingsByCompetition.value = { ...standingsByCompetition.value, [c.id]: standings }
   matchesByCompetition.value = { ...matchesByCompetition.value, [c.id]: matches }
   loadedIds.value = new Set([...loadedIds.value, c.id])
@@ -189,12 +209,12 @@ function applyRouteCompetition() {
   if (family) selectEdition(family.editions.find(e => e.current) ?? family.editions[0])
 }
 
-async function load() {
-  loaded.value = false
-  competitions.value = await api.getCompetitions({ type: 'INTERNATIONAL' })
-  applyRouteCompetition()
-  if (comp.value) await loadFor(comp.value)
-  loaded.value = true
+function load() {
+  return run(async () => {
+    competitions.value = await api.getCompetitions({ type: 'INTERNATIONAL' })
+    applyRouteCompetition()
+    if (comp.value) await loadFor(comp.value)
+  })
 }
 
 watch(comp, c => {

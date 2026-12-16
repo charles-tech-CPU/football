@@ -71,15 +71,18 @@
     <template v-if="profile.uefa">
       <h2>Coefficient UEFA</h2>
       <UefaHistoryChart v-if="history.length" :points="history" :title="profile.team.name" />
+      <p v-else-if="historyError" class="error-text">{{ historyError }}</p>
     </template>
   </template>
-  <p v-else-if="error" class="error-text">{{ error }}</p>
+  <LoadStatus v-else :loading="!error" :error="error" @retry="load" />
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
 import TeamLogo from '../components/TeamLogo.vue'
 import LogoUpload from '../components/LogoUpload.vue'
 import RankMove from '../components/RankMove.vue'
@@ -94,6 +97,7 @@ const props = defineProps({
 
 const profile = ref(null)
 const history = ref([])
+const historyError = ref('')
 const error = ref('')
 const formGoals = computed(() => formTotals(profile.value?.form ?? []))
 
@@ -112,13 +116,21 @@ function streakLabel(streak) {
 
 async function load() {
   error.value = ''
+  historyError.value = ''
   profile.value = null
   history.value = []
   try {
     profile.value = await api.getTeamProfile(props.id)
-    if (profile.value.uefa) history.value = await api.getClubUefaHistory(profile.value.uefa.rankingId)
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger la fiche du club.'
+    error.value = apiErrorMessage(e, 'Impossible de charger la fiche du club.')
+    return
+  }
+  // Courbe UEFA a part : son echec ne doit pas masquer la fiche (ni passer inapercu).
+  if (!profile.value.uefa) return
+  try {
+    history.value = await api.getClubUefaHistory(profile.value.uefa.rankingId)
+  } catch (e) {
+    historyError.value = apiErrorMessage(e, 'Impossible de charger l’historique du coefficient UEFA.')
   }
 }
 

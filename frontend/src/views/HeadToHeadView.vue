@@ -14,6 +14,9 @@
     <TeamSelect v-model="opponentId" :teams="teams" aria-label="Deuxième équipe" placeholder="Deuxième équipe" />
   </div>
 
+  <p v-if="teamsError" class="error-text">{{ teamsError }}</p>
+  <p v-if="loading" class="loading-state" role="status">Chargement…</p>
+
   <template v-if="h2h">
     <section class="h2h-summary">
       <div class="h2h-side">
@@ -85,12 +88,13 @@
     <TeamMatchList v-if="h2h.playedMatches.length" :matches="h2h.playedMatches" :team-id="h2h.team.id" />
     <p v-else class="empty-state">Ces deux équipes ne se sont jamais affrontées dans les compétitions saisies.</p>
   </template>
-  <p v-else-if="!error && (!teamId || !opponentId)" class="empty-state">Choisis deux équipes pour afficher leur tête-à-tête.</p>
+  <p v-else-if="!error && !loading && (!teamId || !opponentId)" class="empty-state">Choisis deux équipes pour afficher leur tête-à-tête.</p>
   <p v-if="error" class="error-text">{{ error }}</p>
 </template>
 
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import { useRoute, useRouter } from 'vue-router'
 import api from '../services/api'
 import TeamSelect from '../components/TeamSelect.vue'
@@ -109,6 +113,8 @@ const teamId = ref(Number(route.query.equipe1) || null)
 const opponentId = ref(Number(route.query.equipe2) || null)
 const h2h = ref(null)
 const error = ref('')
+const teamsError = ref('')
+const loading = ref(false)
 
 function swap() {
   const first = teamId.value
@@ -131,17 +137,24 @@ async function load() {
     error.value = 'Choisis deux équipes différentes.'
     return
   }
+  loading.value = true
   try {
     h2h.value = await api.getHeadToHeadBetween(teamId.value, opponentId.value)
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger le tête-à-tête.'
+    error.value = apiErrorMessage(e, 'Impossible de charger le tête-à-tête.')
+  } finally {
+    loading.value = false
   }
 }
 
 watch([teamId, opponentId], load)
 
 onMounted(async () => {
-  teams.value = await api.getTeams()
+  try {
+    teams.value = await api.getTeams()
+  } catch (e) {
+    teamsError.value = apiErrorMessage(e, 'Impossible de charger la liste des équipes (recharge la page).')
+  }
   await load()
 })
 </script>

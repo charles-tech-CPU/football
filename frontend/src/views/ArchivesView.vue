@@ -8,7 +8,9 @@
     </p>
   </section>
 
-  <template v-if="loaded">
+  <LoadStatus :loading="loading" :error="loadError" @retry="load" />
+
+  <template v-if="loaded && !loadError">
     <p v-if="!archives.length" class="empty-state">
       Aucune saison archivée pour l'instant : clôture un championnat puis prépare sa saison suivante.
     </p>
@@ -58,16 +60,21 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import { archivedSeasons } from '../utils/archives.js'
 
 const competitions = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les archives.')
 const archives = computed(() => archivedSeasons(competitions.value))
 
-onMounted(async () => {
-  competitions.value = await api.getCompetitions()
-  loaded.value = true
-})
+function load() {
+  return run(async () => {
+    competitions.value = await api.getCompetitions()
+  })
+}
+
+onMounted(load)
 </script>
 
 <style scoped>

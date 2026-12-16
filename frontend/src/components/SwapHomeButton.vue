@@ -35,6 +35,7 @@
 // Icone d'inversion domicile / exterieur d'un match de championnat : propose aussi d'inverser
 // le(s) match(s) retour (le plus proche en date coche par defaut). Les scores sont retournes.
 import { ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import AppModal from './AppModal.vue'
 import { canSwapHomeAway, reverseFixtures } from '../utils/swapHomeAway.js'
@@ -62,7 +63,7 @@ async function openDialog() {
     candidates.value = reverseFixtures(matches, props.match)
     if (candidates.value.length) selected.value = [candidates.value[0].id]
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Impossible de charger les matchs du championnat.'
+    error.value = apiErrorMessage(e, 'Impossible de charger les matchs du championnat.')
   } finally {
     loading.value = false
   }
@@ -76,7 +77,7 @@ async function confirm() {
     dialogOpen.value = false
     emit('swapped', swapped)
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'inversion."
+    error.value = apiErrorMessage(e, "Erreur lors de l'inversion.")
   } finally {
     saving.value = false
   }

@@ -1,4 +1,5 @@
 import { computed, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import { useStandingsImpact } from './useStandingsImpact.js'
 import { deleteConfirmMessage, editFromMatch, matchPayload, penaltiesNeeded, rowClassFor, teamChangeLines } from '../utils/matchEdit.js'
@@ -83,7 +84,7 @@ export function useMatchEdits({ teams, reload }) {
       await track([asSaved(match, edit)], () => api.updateMatch(match.id, matchPayload(match, edit)))
       await reload()
     } catch (e) {
-      error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du match."
+      error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du match.")
     }
   }
 
@@ -95,7 +96,7 @@ export function useMatchEdits({ teams, reload }) {
       await api.deleteMatch(match.id)
       await reload()
     } catch (e) {
-      error.value = e.response?.data?.error ?? 'Erreur lors de la suppression du match.'
+      error.value = apiErrorMessage(e, 'Erreur lors de la suppression du match.')
     }
   }
 
@@ -140,7 +141,7 @@ export function useMatchEdits({ teams, reload }) {
       saving.value = false
     }
     if (failure) {
-      const reason = failure.response?.data?.error ?? "erreur lors de l'enregistrement"
+      const reason = apiErrorMessage(failure, "erreur lors de l'enregistrement.")
       error.value = `${saved.length} match(s) enregistré(s) sur ${toSave.length}, puis : ${reason}`
       return
     }

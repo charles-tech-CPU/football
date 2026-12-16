@@ -9,6 +9,8 @@
     @team-created="reloadTeams"
   />
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+
   <div v-if="rounds.length" class="bracket-scroll">
     <div class="bracket">
       <div
@@ -104,15 +106,18 @@
       </div>
     </div>
   </div>
-  <p v-else-if="loaded" class="empty-state">{{ playoff ? "Aucun match de barrage pour l'instant." : "Aucun match dans cette coupe pour l'instant." }}</p>
+  <p v-else-if="loaded && !loadError" class="empty-state">{{ playoff ? "Aucun match de barrage pour l'instant." : "Aucun match dans cette coupe pour l'instant." }}</p>
 
   <p v-if="error" class="error-text">{{ error }}</p>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import TeamLogo from './TeamLogo.vue'
+import LoadStatus from './LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import FlagIcon from './FlagIcon.vue'
 import MatchCreationBar from './MatchCreationBar.vue'
 import { moveTie, sortByBracketPosition, summarizeTie } from '../utils/cupTies.js'
@@ -137,7 +142,7 @@ const props = defineProps({
 
 const matches = ref([])
 const teams = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossible de charger les matchs de la coupe.')
 const error = ref('')
 const editingId = ref(null)
 const editScore1 = ref(null)
@@ -390,7 +395,7 @@ async function confirmTeamEdit(leg, side) {
     teamEditingKey.value = null
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de la modification de l'équipe."
+    error.value = apiErrorMessage(e, "Erreur lors de la modification de l'équipe.")
   }
 }
 
@@ -407,7 +412,7 @@ async function confirmEdit(leg) {
     editingId.value = null
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement du score."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement du score.")
   }
 }
 
@@ -430,7 +435,7 @@ async function confirmPenaltyEdit(tie) {
     editingPenaltyId.value = null
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de l'enregistrement des tirs au but."
+    error.value = apiErrorMessage(e, "Erreur lors de l'enregistrement des tirs au but.")
   }
 }
 
@@ -448,7 +453,7 @@ async function move(round, index, delta) {
     }
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors du déplacement de la confrontation.'
+    error.value = apiErrorMessage(e, 'Erreur lors du déplacement de la confrontation.')
   }
 }
 
@@ -481,7 +486,7 @@ async function addTie(round) {
     }
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? e.message ?? "Erreur lors de l'ajout de la confrontation."
+    error.value = apiErrorMessage(e, e.isAxiosError ? "Erreur lors de l'ajout de la confrontation." : e.message)
   }
 }
 
@@ -492,7 +497,7 @@ async function removeTie(tie) {
     for (const leg of tie.legs) await api.deleteMatch(leg.id)
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la suppression de la confrontation.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la suppression de la confrontation.')
   }
 }
 
@@ -505,27 +510,31 @@ async function createTeam(name) {
     teams.value = [...teams.value, team]
     editTeamValue.value = team.id
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors de la création du club.'
+    error.value = apiErrorMessage(e, 'Erreur lors de la création du club.')
   }
 }
 
 // Un club vient d'etre cree : on recharge la liste proposee dans les formulaires.
 async function reloadTeams() {
-  teams.value = await api.getTeams({ competitionId: Number(props.competitionId) })
+  try {
+    teams.value = await api.getTeams({ competitionId: Number(props.competitionId) })
+  } catch (e) {
+    error.value = apiErrorMessage(e, 'Impossible de recharger la liste des clubs.')
+  }
 }
 
-async function load() {
-  loaded.value = false
+function load() {
   const competitionId = Number(props.competitionId)
-  const [matchList, teamList, competitions] = await Promise.all([
-    api.getMatchesByCompetition(competitionId),
-    api.getTeams({ competitionId }),
-    api.getCompetitions()
-  ])
-  matches.value = matchList
-  teams.value = teamList
-  competitionCountry.value = competitions.find(c => c.id === competitionId)?.country ?? null
-  loaded.value = true
+  return runLoad(async () => {
+    const [matchList, teamList, competitions] = await Promise.all([
+      api.getMatchesByCompetition(competitionId),
+      api.getTeams({ competitionId }),
+      api.getCompetitions()
+    ])
+    matches.value = matchList
+    teams.value = teamList
+    competitionCountry.value = competitions.find(c => c.id === competitionId)?.country ?? null
+  })
 }
 
 watch(() => props.competitionId, load)

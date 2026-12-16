@@ -30,6 +30,9 @@
     </div>
   </section>
 
+  <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
+  <p v-if="statsWarning" class="error-text">{{ statsWarning }}</p>
+
   <section v-if="seasonEnds.length" class="season-end">
     <h2>🔔 Fins de saison en approche</h2>
     <p class="section-intro">
@@ -109,7 +112,9 @@
       </router-link>
     </div>
   </template>
-  <p v-else-if="loaded && !filteredContinental.length" class="empty-state">Aucune compétition ne correspond à cette recherche.</p>
+  <p v-else-if="loaded && !loadError && !filteredContinental.length" class="empty-state">
+    {{ competitions.length ? 'Aucune compétition ne correspond à cette recherche.' : 'Aucune compétition pour l’instant : ajoute-en une ci-dessous.' }}
+  </p>
 
   <details class="add-form">
     <summary>Ajouter une compétition</summary>
@@ -131,11 +136,14 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import LateBadge from '../components/LateBadge.vue'
 import RoundsLeftBadge from '../components/RoundsLeftBadge.vue'
 import CalendarProgress from '../components/CalendarProgress.vue'
+import LoadStatus from '../components/LoadStatus.vue'
+import { useLoader } from '../composables/useLoader'
 import {
   SEASON_END_ROUNDS,
   calendarProgress,
@@ -147,8 +155,9 @@ import {
 import { archivedSeasons, currentSeason, sortContinental } from '../utils/archives'
 
 const competitions = ref([])
-const loaded = ref(false)
+const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les compétitions.')
 const error = ref('')
+const statsWarning = ref('')
 const search = ref('')
 const stats = reactive({})
 
@@ -206,11 +215,20 @@ const filteredContinental = computed(() => {
 
 // Matchs en retard des championnats et coupes d'Europe, journees restantes, avancement du calendrier des championnats
 // (charge en tache de fond, la grille s'affiche sans attendre).
+// Une competition en echec n'empeche pas les autres : ses badges manquent, et on le signale.
 async function loadStats() {
   const today = new Date().toISOString().slice(0, 10)
   const tracked = competitions.value.filter(c => c.type !== 'DOMESTIC_CUP')
+  const failed = []
+  statsWarning.value = ''
   await Promise.all(tracked.map(async c => {
-    const matches = await api.getMatchesByCompetition(c.id)
+    let matches
+    try {
+      matches = await api.getMatchesByCompetition(c.id)
+    } catch {
+      failed.push(c.name)
+      return
+    }
     const late = lateCount(matches, today)
     const calendar = calendarProgress(matches, c.totalRounds)
     stats[c.id] = {
@@ -222,12 +240,16 @@ async function loadStats() {
       checklist: c.type === 'LEAGUE' ? seasonEndChecklist(matches, c, { late, calendar }) : null
     }
   }))
+  if (failed.length) {
+    statsWarning.value = `Avancement indisponible pour ${failed.length} compétition(s) (${failed.join(', ')}) : badges incomplets, recharge la page pour réessayer.`
+  }
 }
 
-async function load() {
-  competitions.value = await api.getCompetitions()
-  loaded.value = true
-  void loadStats()
+function load() {
+  return run(async () => {
+    competitions.value = await api.getCompetitions()
+    void loadStats()
+  })
 }
 
 async function submit() {
@@ -239,7 +261,7 @@ async function submit() {
     form.country = ''
     await load()
   } catch (e) {
-    error.value = e.response?.data?.error ?? "Erreur lors de la création."
+    error.value = apiErrorMessage(e, "Erreur lors de la création.")
   }
 }
 

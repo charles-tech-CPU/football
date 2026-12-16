@@ -84,12 +84,14 @@
     </p>
   </div>
   <p v-else-if="error" class="error-text">{{ error }}</p>
+  <p v-else class="loading-state" role="status">Chargement du bilan…</p>
 </template>
 
 <script setup>
 // Bilan historique d'une competition de selections (cf. InternationalStatsService) : un tableau
 // compact par selection (phase finale et qualifications cote a cote) et le parcours en phase finale.
 import { computed, ref, watch } from 'vue'
+import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from './FlagIcon.vue'
 import { journeyColumnsFor, mergedRecords, rankedRows } from '../utils/internationalBilan.js'
@@ -144,7 +146,7 @@ async function load() {
   try {
     stats.value = await api.getInternationalStats(props.family)
   } catch (e) {
-    error.value = e.response?.data?.error ?? 'Erreur lors du chargement du bilan.'
+    error.value = apiErrorMessage(e, 'Erreur lors du chargement du bilan.')
   }
 }
 
