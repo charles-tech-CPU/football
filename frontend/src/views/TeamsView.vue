@@ -49,6 +49,7 @@
         <td>
           <span v-if="isClub(t)" class="team-actions">
             <button v-if="editing.id !== t.id" type="button" class="action-btn--secondary" :aria-label="`Modifier le nom de ${t.name}`" @click="startRename(t)">✏️ Modifier</button>
+            <LogoUpload :team-id="t.id" :label="t.logoPath ? '🖼️ Changer le logo' : '🖼️ Ajouter le logo'" @uploaded="updated => Object.assign(t, updated)" />
           </span>
         </td>
       </tr>
@@ -90,6 +91,7 @@ import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
+import LogoUpload from '../components/LogoUpload.vue'
 import TeamDuplicates from '../components/TeamDuplicates.vue'
 import TeamSelect from '../components/TeamSelect.vue'
 import LoadStatus from '../components/LoadStatus.vue'
