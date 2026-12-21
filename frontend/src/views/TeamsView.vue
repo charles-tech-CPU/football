@@ -8,6 +8,11 @@
     <input v-model="search" aria-label="Filtrer par nom ou pays" placeholder="Filtrer par nom ou pays..." />
   </div>
 
+  <details class="add-form" @toggle="showDuplicates = $event.target.open">
+    <summary>🔍 Doublons probables</summary>
+    <TeamDuplicates v-if="showDuplicates" @merged="load" />
+  </details>
+
   <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
 
   <p v-if="renameSuccess">{{ renameSuccess }}</p>
@@ -85,6 +90,7 @@ import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import TeamLogo from '../components/TeamLogo.vue'
+import TeamDuplicates from '../components/TeamDuplicates.vue'
 import TeamSelect from '../components/TeamSelect.vue'
 import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
@@ -102,6 +108,9 @@ const form = reactive({ name: '', country: '' })
 const editing = reactive({ id: null, name: '', error: '', busy: false })
 const renameSuccess = ref('')
 const vFocus = { mounted: el => el.focus() }
+
+// Recherche des doublons lancee a l'ouverture de la section seulement.
+const showDuplicates = ref(false)
 
 const mergeForm = reactive({ sourceId: '', targetId: '' })
 // Le pays est ajoute au nom pour distinguer les homonymes lors d'une fusion.

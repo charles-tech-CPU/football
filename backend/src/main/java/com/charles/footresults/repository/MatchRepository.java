@@ -4,6 +4,7 @@ import com.charles.footresults.domain.CompetitionType;
 import com.charles.footresults.domain.Match;
 import com.charles.footresults.domain.MatchStatus;
 import com.charles.footresults.dto.MatchProgressRow;
+import com.charles.footresults.dto.TeamPairCount;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,11 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     /** Matchs d'une equipe, toutes competitions (suppression d'une equipe, cf. TeamService.delete). */
     long countByTeam1_IdOrTeam2_Id(Long team1Id, Long team2Id);
+
+    /** Nombre de matchs de chaque affiche, toutes competitions (doublons de clubs, cf. TeamDuplicateService). */
+    @Query("SELECT new com.charles.footresults.dto.TeamPairCount(m.team1.id, m.team2.id, COUNT(m)) "
+            + "FROM Match m GROUP BY m.team1.id, m.team2.id")
+    List<TeamPairCount> countByPair();
 
     /** Toutes les confrontations entre deux equipes, a domicile comme a l'exterieur (tete-a-tete). */
     @Query("SELECT m FROM Match m WHERE (m.team1.id = :a AND m.team2.id = :b) OR (m.team1.id = :b AND m.team2.id = :a)")

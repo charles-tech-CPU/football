@@ -10,6 +10,7 @@ import com.charles.footresults.repository.ClubUefaRankingRepository;
 import com.charles.footresults.repository.CompetitionRepository;
 import com.charles.footresults.repository.EuropeanSlotRepository;
 import com.charles.footresults.repository.FinalStandingRepository;
+import com.charles.footresults.repository.FlashscoreTeamLinkRepository;
 import com.charles.footresults.repository.HonourRepository;
 import com.charles.footresults.repository.MatchRepository;
 import com.charles.footresults.repository.RivalryRepository;
@@ -45,6 +46,7 @@ public class TeamService {
     private final EuropeanSlotRepository europeanSlotRepository;
     private final CompetitionRepository competitionRepository;
     private final RivalryRepository rivalryRepository;
+    private final FlashscoreTeamLinkRepository flashscoreTeamLinkRepository;
 
     public TeamService(
             TeamRepository teamRepository,
@@ -55,7 +57,8 @@ public class TeamService {
             FinalStandingRepository finalStandingRepository,
             EuropeanSlotRepository europeanSlotRepository,
             CompetitionRepository competitionRepository,
-            RivalryRepository rivalryRepository) {
+            RivalryRepository rivalryRepository,
+            FlashscoreTeamLinkRepository flashscoreTeamLinkRepository) {
         this.teamRepository = teamRepository;
         this.matchRepository = matchRepository;
         this.statusRepository = statusRepository;
@@ -65,6 +68,7 @@ public class TeamService {
         this.europeanSlotRepository = europeanSlotRepository;
         this.competitionRepository = competitionRepository;
         this.rivalryRepository = rivalryRepository;
+        this.flashscoreTeamLinkRepository = flashscoreTeamLinkRepository;
     }
 
     public TeamDto merge(Long sourceId, Long targetId) {
@@ -119,6 +123,7 @@ public class TeamService {
         finalStandingRepository.reassignTeam(source, target);
         europeanSlotRepository.reassignTeam(source, target);
         competitionRepository.reassignWinner(source, target);
+        flashscoreTeamLinkRepository.reassignTeam(source, target);
         reassignRivalries(source, target);
 
         if (target.getLogoPath() == null && source.getLogoPath() != null) {

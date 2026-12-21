@@ -5,12 +5,14 @@ import com.charles.footresults.domain.Team;
 import com.charles.footresults.domain.TeamCompetitionStatus;
 import com.charles.footresults.dto.TeamCreateDto;
 import com.charles.footresults.dto.TeamDto;
+import com.charles.footresults.dto.TeamDuplicateDto;
 import com.charles.footresults.dto.TeamHeadToHeadDto;
 import com.charles.footresults.dto.TeamProfileDto;
 import com.charles.footresults.repository.CompetitionRepository;
 import com.charles.footresults.repository.TeamCompetitionStatusRepository;
 import com.charles.footresults.repository.TeamRepository;
 import com.charles.footresults.service.LogoService;
+import com.charles.footresults.service.TeamDuplicateService;
 import com.charles.footresults.service.TeamHeadToHeadService;
 import com.charles.footresults.service.TeamProfileService;
 import com.charles.footresults.service.TeamService;
@@ -34,6 +36,7 @@ public class TeamController {
     private final TeamProfileService teamProfileService;
     private final TeamHeadToHeadService teamHeadToHeadService;
     private final LogoService logoService;
+    private final TeamDuplicateService teamDuplicateService;
 
     public TeamController(
             TeamRepository teamRepository,
@@ -42,7 +45,8 @@ public class TeamController {
             TeamService teamService,
             TeamProfileService teamProfileService,
             TeamHeadToHeadService teamHeadToHeadService,
-            LogoService logoService) {
+            LogoService logoService,
+            TeamDuplicateService teamDuplicateService) {
         this.teamRepository = teamRepository;
         this.competitionRepository = competitionRepository;
         this.teamCompetitionStatusRepository = teamCompetitionStatusRepository;
@@ -50,6 +54,7 @@ public class TeamController {
         this.teamProfileService = teamProfileService;
         this.teamHeadToHeadService = teamHeadToHeadService;
         this.logoService = logoService;
+        this.teamDuplicateService = teamDuplicateService;
     }
 
     /**
@@ -89,6 +94,12 @@ public class TeamController {
                 .sorted(Comparator.comparing(Team::getName))
                 .map(TeamDto::from)
                 .toList();
+    }
+
+    /** GET /api/teams/duplicates : paires de clubs aux noms tres proches, a fusionner ou non a la main. */
+    @GetMapping("/duplicates")
+    public List<TeamDuplicateDto> duplicates() {
+        return teamDuplicateService.findDuplicates();
     }
 
     @GetMapping("/{id}")

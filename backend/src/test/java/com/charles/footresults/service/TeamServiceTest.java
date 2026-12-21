@@ -19,6 +19,7 @@ import com.charles.footresults.repository.ClubUefaRankingRepository;
 import com.charles.footresults.repository.CompetitionRepository;
 import com.charles.footresults.repository.EuropeanSlotRepository;
 import com.charles.footresults.repository.FinalStandingRepository;
+import com.charles.footresults.repository.FlashscoreTeamLinkRepository;
 import com.charles.footresults.repository.HonourRepository;
 import com.charles.footresults.repository.MatchRepository;
 import com.charles.footresults.repository.RivalryRepository;
@@ -63,6 +64,9 @@ class TeamServiceTest {
 
     @Mock
     private RivalryRepository rivalryRepository;
+
+    @Mock
+    private FlashscoreTeamLinkRepository flashscoreTeamLinkRepository;
 
     @InjectMocks
     private TeamService teamService;
@@ -109,6 +113,7 @@ class TeamServiceTest {
         verify(honourRepository).reassignWinner(doublon, vllaznia);
         verify(honourRepository).reassignRunnerUp(doublon, vllaznia);
         verify(honourRepository).reassignThird(doublon, vllaznia);
+        verify(flashscoreTeamLinkRepository).reassignTeam(doublon, vllaznia);
         verify(teamRepository).delete(doublon);
     }
 

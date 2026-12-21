@@ -55,6 +55,7 @@ export default {
     form.append('file', file)
     return api.post(`/teams/${id}/logo`, form, LONG).then(r => r.data)
   },
+  getDuplicateTeams: () => api.get('/teams/duplicates').then(r => r.data),
   mergeTeam: (id, intoId) => api.post(`/teams/${id}/merge`, null, { params: { intoId }, ...LONG }).then(r => r.data),
 
   getMatchesByCompetition: (competitionId) =>

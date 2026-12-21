@@ -54,7 +54,8 @@ public final class TeamNameMatcher {
         return partial.size() == 1 ? Optional.of(partial.get(0)) : Optional.empty();
     }
 
-    static String normalize(String name) {
+    /** Nom sans accents, casse, ponctuation ni sigles (FC, SC, FK...), mots separes par un espace. */
+    public static String normalize(String name) {
         if (name == null) {
             return "";
         }

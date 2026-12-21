@@ -13,10 +13,12 @@ import com.charles.footresults.domain.Team;
 import com.charles.footresults.domain.TeamCompetitionStatus;
 import com.charles.footresults.dto.TeamCreateDto;
 import com.charles.footresults.dto.TeamDto;
+import com.charles.footresults.dto.TeamDuplicateDto;
 import com.charles.footresults.repository.CompetitionRepository;
 import com.charles.footresults.repository.TeamCompetitionStatusRepository;
 import com.charles.footresults.repository.TeamRepository;
 import com.charles.footresults.service.LogoService;
+import com.charles.footresults.service.TeamDuplicateService;
 import com.charles.footresults.service.TeamService;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
@@ -45,6 +47,9 @@ class TeamControllerTest {
 
     @Mock
     private LogoService logoService;
+
+    @Mock
+    private TeamDuplicateService teamDuplicateService;
 
     @InjectMocks
     private TeamController teamController;
@@ -219,6 +224,14 @@ class TeamControllerTest {
         teamController.delete(1L);
 
         verify(teamService).delete(1L);
+    }
+
+    @Test
+    void doublonsDeleguesAuService() {
+        List<TeamDuplicateDto> pairs = List.of(new TeamDuplicateDto(TeamDto.from(psg), TeamDto.from(om), 80, 10, 1));
+        when(teamDuplicateService.findDuplicates()).thenReturn(pairs);
+
+        assertThat(teamController.duplicates()).isSameAs(pairs);
     }
 
     @Test
