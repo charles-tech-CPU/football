@@ -19,7 +19,7 @@ import { computed } from 'vue'
 import { formatShortDate } from '../utils/format'
 
 // Avancement du calendrier d'un championnat : journees dont tous les matchs ont une date et
-// un horaire, sur le nombre de journees attendues (cf. utils/competitionProgress.calendarProgress).
+// un horaire, sur le nombre de journees attendues (cf. CompetitionProgressService).
 const props = defineProps({
   progress: { type: Object, required: true }
 })

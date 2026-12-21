@@ -3,6 +3,7 @@ package com.charles.footresults.repository;
 import com.charles.footresults.domain.CompetitionType;
 import com.charles.footresults.domain.Match;
 import com.charles.footresults.domain.MatchStatus;
+import com.charles.footresults.dto.MatchProgressRow;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,12 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     /** Tous les matchs d'une journee (affiches du calendrier, cf. FeaturedMatchService). */
     List<Match> findByCompetitionIdAndRoundLabel(Long competitionId, String roundLabel);
+
+    /** Avancement de toutes les competitions de ces types en une requete (cf. CompetitionProgressService). */
+    @Query("SELECT new com.charles.footresults.dto.MatchProgressRow(c.id, m.roundLabel, m.date, m.time, "
+            + "m.score1, m.score2, m.status, t1.name, t2.name) "
+            + "FROM Match m JOIN m.competition c JOIN m.team1 t1 JOIN m.team2 t2 WHERE c.type IN :types")
+    List<MatchProgressRow> findProgressRows(@Param("types") List<CompetitionType> types);
 
     List<Match> findByTeam1_IdOrTeam2_IdOrderByDateDesc(Long team1Id, Long team2Id);
 

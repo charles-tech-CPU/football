@@ -5,6 +5,7 @@ import com.charles.footresults.domain.CompetitionType;
 import com.charles.footresults.domain.Team;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +18,10 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
     Optional<Competition> findFirstByCodeOrderBySeasonDesc(String code);
 
     List<Competition> findByType(CompetitionType type);
+
+    /** Vainqueurs charges dans la meme requete, sinon un SELECT de plus par vainqueur. */
+    @EntityGraph(attributePaths = "winnerTeam")
+    List<Competition> findByTypeIn(List<CompetitionType> types);
 
     List<Competition> findByTypeAndSeason(CompetitionType type, Integer season);
 

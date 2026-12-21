@@ -39,6 +39,8 @@ export function logoUrl(logoPath) {
 
 export default {
   getCompetitions: (params) => api.get('/competitions', { params }).then(r => r.data),
+  // Avancement de tous les championnats et coupes d'Europe, en un seul appel.
+  getCompetitionsProgress: () => api.get('/competitions/progress').then(r => r.data),
   createCompetition: (payload) => api.post('/competitions', payload).then(r => r.data),
 
   getTeams: (params) => api.get('/teams', { params }).then(r => r.data),

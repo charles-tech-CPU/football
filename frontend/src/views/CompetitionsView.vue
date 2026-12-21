@@ -146,9 +146,6 @@ import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
 import {
   SEASON_END_ROUNDS,
-  calendarProgress,
-  lateCount,
-  remainingProgress,
   roundsLeft,
   seasonEndChecklist
 } from '../utils/competitionProgress'
@@ -213,35 +210,30 @@ const filteredContinental = computed(() => {
   return continental.value.filter(c => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
 })
 
-// Matchs en retard des championnats et coupes d'Europe, journees restantes, avancement du calendrier des championnats
-// (charge en tache de fond, la grille s'affiche sans attendre).
-// Une competition en echec n'empeche pas les autres : ses badges manquent, et on le signale.
+// Matchs en retard des championnats et coupes d'Europe, journees restantes, avancement du calendrier
+// (charge en tache de fond, la grille s'affiche sans attendre). Un seul appel pour toutes les
+// competitions : un appel par competition saturait le serveur.
 async function loadStats() {
-  const today = new Date().toISOString().slice(0, 10)
-  const tracked = competitions.value.filter(c => c.type !== 'DOMESTIC_CUP')
-  const failed = []
   statsWarning.value = ''
-  await Promise.all(tracked.map(async c => {
-    let matches
-    try {
-      matches = await api.getMatchesByCompetition(c.id)
-    } catch {
-      failed.push(c.name)
-      return
-    }
-    const late = lateCount(matches, today)
-    const calendar = calendarProgress(matches, c.totalRounds)
+  let progress
+  try {
+    progress = await api.getCompetitionsProgress()
+  } catch (e) {
+    statsWarning.value = apiErrorMessage(e, 'Avancement des compétitions indisponible, badges non affichés.')
+    return
+  }
+  const byId = new Map(competitions.value.map(c => [c.id, c]))
+  for (const p of progress) {
+    const c = byId.get(p.competitionId)
+    if (!c) continue
     stats[c.id] = {
-      late,
-      calendar,
-      remaining: remainingProgress(matches, c.totalRounds, today),
+      late: p.late,
+      calendar: p.calendar,
+      remaining: p.remaining,
       // Saison preparee (cf. NextSeasonPanel) mais calendrier pas encore tire au sort.
-      drawPending: c.type === 'LEAGUE' && !c.closedAt && matches.length === 0,
-      checklist: c.type === 'LEAGUE' ? seasonEndChecklist(matches, c, { late, calendar }) : null
+      drawPending: c.type === 'LEAGUE' && !c.closedAt && p.matchCount === 0,
+      checklist: c.type === 'LEAGUE' ? seasonEndChecklist(p, c) : null
     }
-  }))
-  if (failed.length) {
-    statsWarning.value = `Avancement indisponible pour ${failed.length} compétition(s) (${failed.join(', ')}) : badges incomplets, recharge la page pour réessayer.`
   }
 }
 

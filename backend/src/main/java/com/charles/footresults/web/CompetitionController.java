@@ -4,8 +4,10 @@ import com.charles.footresults.domain.Competition;
 import com.charles.footresults.domain.CompetitionType;
 import com.charles.footresults.dto.CompetitionCreateDto;
 import com.charles.footresults.dto.CompetitionDto;
+import com.charles.footresults.dto.CompetitionProgressDto;
 import com.charles.footresults.dto.QualificationSlotsDto;
 import com.charles.footresults.repository.CompetitionRepository;
+import com.charles.footresults.service.CompetitionProgressService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import java.util.Comparator;
@@ -18,9 +20,12 @@ import org.springframework.web.bind.annotation.*;
 public class CompetitionController {
 
     private final CompetitionRepository competitionRepository;
+    private final CompetitionProgressService progressService;
 
-    public CompetitionController(CompetitionRepository competitionRepository) {
+    public CompetitionController(
+            CompetitionRepository competitionRepository, CompetitionProgressService progressService) {
         this.competitionRepository = competitionRepository;
+        this.progressService = progressService;
     }
 
     /** GET /api/competitions  ou  GET /api/competitions?type=INTERNATIONAL */
@@ -32,6 +37,12 @@ public class CompetitionController {
                 .sorted(Comparator.comparing(Competition::getType).thenComparing(Competition::getCode))
                 .map(CompetitionDto::from)
                 .toList();
+    }
+
+    /** GET /api/competitions/progress : avancement de tous les championnats et coupes d'Europe, en un seul appel. */
+    @GetMapping("/progress")
+    public List<CompetitionProgressDto> progress() {
+        return progressService.findAll();
     }
 
     @GetMapping("/{id}")

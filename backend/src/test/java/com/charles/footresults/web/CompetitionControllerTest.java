@@ -11,8 +11,10 @@ import com.charles.footresults.domain.Competition;
 import com.charles.footresults.domain.CompetitionType;
 import com.charles.footresults.dto.CompetitionCreateDto;
 import com.charles.footresults.dto.CompetitionDto;
+import com.charles.footresults.dto.CompetitionProgressDto;
 import com.charles.footresults.dto.QualificationSlotsDto;
 import com.charles.footresults.repository.CompetitionRepository;
+import com.charles.footresults.service.CompetitionProgressService;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +32,9 @@ class CompetitionControllerTest {
     @Mock
     private CompetitionRepository competitionRepository;
 
+    @Mock
+    private CompetitionProgressService progressService;
+
     @InjectMocks
     private CompetitionController competitionController;
 
@@ -44,6 +49,14 @@ class CompetitionControllerTest {
         assertThat(competitionController.findAll(null))
                 .extracting(CompetitionDto::code)
                 .containsExactly("ALBANIE", "FRANCE", "LDC");
+    }
+
+    @Test
+    void avancementDeToutesLesCompetitions() {
+        List<CompetitionProgressDto> all = List.of(new CompetitionProgressDto(2L, 0, 0, null, null, 0, 0));
+        when(progressService.findAll()).thenReturn(all);
+
+        assertThat(competitionController.progress()).isSameAs(all);
     }
 
     @Test
