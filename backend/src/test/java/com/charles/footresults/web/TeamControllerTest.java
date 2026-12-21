@@ -165,6 +165,16 @@ class TeamControllerTest {
     }
 
     @Test
+    void uneSelectionNationaleNeSeRenommePas() {
+        Team france = team(4L, "France", "France");
+        when(teamRepository.findById(4L)).thenReturn(Optional.of(france));
+
+        assertThatThrownBy(() -> teamController.update(4L, new TeamCreateDto("LES BLEUS", "France")))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(teamRepository, never()).save(any());
+    }
+
+    @Test
     void creationRefuseUnNomDejaPris() {
         when(teamRepository.findByNameIgnoreCase("psg")).thenReturn(Optional.of(psg));
 

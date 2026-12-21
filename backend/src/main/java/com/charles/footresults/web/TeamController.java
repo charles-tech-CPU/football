@@ -126,6 +126,10 @@ public class TeamController {
                 .findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Equipe introuvable : " + id));
         String name = normalizeName(dto.name());
+        // Une selection est reconnue a son nom, celui de son pays (cf. Team.isNationalTeam).
+        if (team.isNationalTeam() && !name.equals(dto.country())) {
+            throw new IllegalArgumentException("Une selection nationale garde le nom de son pays");
+        }
         rejectDuplicateName(name, id);
         team.setName(name);
         team.setCountry(dto.country());

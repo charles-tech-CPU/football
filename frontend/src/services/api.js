@@ -45,6 +45,7 @@ export default {
 
   getTeams: (params) => api.get('/teams', { params }).then(r => r.data),
   createTeam: (payload) => api.post('/teams', payload).then(r => r.data),
+  updateTeam: (id, payload) => api.put(`/teams/${id}`, payload).then(r => r.data),
   deleteTeam: (id) => api.delete(`/teams/${id}`),
   getTeamProfile: (id) => api.get(`/teams/${id}/profile`).then(r => r.data),
   getHeadToHeadBetween: (id, opponentId) =>

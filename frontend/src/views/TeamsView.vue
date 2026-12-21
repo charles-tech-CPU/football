@@ -10,11 +10,14 @@
 
   <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
 
+  <p v-if="renameSuccess">{{ renameSuccess }}</p>
+
   <table v-if="filtered.length">
     <thead>
       <tr>
         <th>Nom</th>
         <th>Pays</th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -22,8 +25,14 @@
         <td>
           <span class="team-cell">
             <TeamLogo :name="t.name" :country="t.country" :logo-path="t.logoPath" />
-            <router-link :to="`/equipes/${t.id}`" class="team-chip team-link" :style="chipStyle(t.country)">{{ t.name }}</router-link>
+            <form v-if="editing.id === t.id" class="rename-form" @submit.prevent="submitRename(t)" @keydown.esc="cancelRename">
+              <input v-model="editing.name" v-focus :aria-label="`Nouveau nom de ${t.name}`" maxlength="150" required />
+              <button type="submit" :disabled="editing.busy">Enregistrer</button>
+              <button type="button" class="action-btn--secondary" @click="cancelRename">Annuler</button>
+            </form>
+            <router-link v-else :to="`/equipes/${t.id}`" class="team-chip team-link" :style="chipStyle(t.country)">{{ t.name }}</router-link>
           </span>
+          <p v-if="editing.id === t.id && editing.error" class="error-text">{{ editing.error }}</p>
         </td>
         <td>
           <span v-if="t.country" class="team-country">
@@ -31,6 +40,11 @@
             {{ canonicalCountry(t.country) }}
           </span>
           <span v-else>—</span>
+        </td>
+        <td>
+          <span v-if="isClub(t)" class="team-actions">
+            <button v-if="editing.id !== t.id" type="button" class="action-btn--secondary" :aria-label="`Modifier le nom de ${t.name}`" @click="startRename(t)">✏️ Modifier</button>
+          </span>
         </td>
       </tr>
     </tbody>
@@ -74,6 +88,7 @@ import TeamLogo from '../components/TeamLogo.vue'
 import TeamSelect from '../components/TeamSelect.vue'
 import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
+import { clubName, isClub } from '../utils/clubs'
 import { canonicalCountry } from '../utils/countryFlags'
 import { teamCountryStyle } from '../utils/teamColors'
 
@@ -82,6 +97,11 @@ const { loading, error: loadError, loaded, run: runLoad } = useLoader('Impossibl
 const error = ref('')
 const search = ref('')
 const form = reactive({ name: '', country: '' })
+
+// Renommage en ligne, un club a la fois.
+const editing = reactive({ id: null, name: '', error: '', busy: false })
+const renameSuccess = ref('')
+const vFocus = { mounted: el => el.focus() }
 
 const mergeForm = reactive({ sourceId: '', targetId: '' })
 // Le pays est ajoute au nom pour distinguer les homonymes lors d'une fusion.
@@ -118,6 +138,35 @@ async function submit() {
   }
 }
 
+function startRename(team) {
+  renameSuccess.value = ''
+  Object.assign(editing, { id: team.id, name: team.name, error: '' })
+}
+
+function cancelRename() {
+  editing.id = null
+}
+
+async function submitRename(team) {
+  const previous = team.name
+  const name = clubName(editing.name)
+  if (name === previous) {
+    cancelRename()
+    return
+  }
+  editing.busy = true
+  editing.error = ''
+  try {
+    Object.assign(team, await api.updateTeam(team.id, { name, country: team.country }))
+    renameSuccess.value = `"${previous}" s'appelle maintenant "${team.name}".`
+    cancelRename()
+  } catch (e) {
+    editing.error = apiErrorMessage(e, 'Erreur lors du renommage.')
+  } finally {
+    editing.busy = false
+  }
+}
+
 async function submitMerge() {
   mergeError.value = ''
   mergeSuccess.value = ''
@@ -140,3 +189,13 @@ async function submitMerge() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.rename-form,
+.team-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+</style>
