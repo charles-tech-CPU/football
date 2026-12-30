@@ -31,22 +31,9 @@
           <span class="hero-stat-label">{{ streakLabel(profile.streak) }}</span>
         </div>
         <div v-if="profile.form.length" class="hero-stat">
-          <ul class="form-chips" aria-label="Forme, du plus récent au plus ancien">
-            <li v-for="f in profile.form" :key="f.matchId">
-              <!-- Bouton : l'info-bulle s'ouvre aussi au clavier et au toucher (focus). -->
-              <button
-                type="button"
-                class="form-chip"
-                :class="`form-${f.result}`"
-                :data-tip="formTooltip(f, profile.team.name)"
-                :aria-label="formTooltip(f, profile.team.name)"
-              >
-                <span aria-hidden="true">{{ FORM_ICONS[f.result] }}</span>
-              </button>
-            </li>
-          </ul>
+          <FormChips :form="profile.form" :team-name="profile.team.name" class="hero-form" />
           <span class="hero-stat-label">
-            Forme : {{ profile.form.length }} derniers matchs (le plus récent à gauche)
+            Forme : {{ profile.form.length }} derniers matchs (le plus récent à droite)
             · {{ formGoals.goalsFor }} but{{ formGoals.goalsFor > 1 ? 's' : '' }} marqué{{ formGoals.goalsFor > 1 ? 's' : '' }},
             {{ formGoals.goalsAgainst }} encaissé{{ formGoals.goalsAgainst > 1 ? 's' : '' }}
           </span>
@@ -82,6 +69,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { apiErrorMessage } from '../utils/apiError'
 import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
+import FormChips from '../components/FormChips.vue'
 import LoadStatus from '../components/LoadStatus.vue'
 import TeamLogo from '../components/TeamLogo.vue'
 import LogoUpload from '../components/LogoUpload.vue'
@@ -89,7 +77,7 @@ import RankMove from '../components/RankMove.vue'
 import TeamMatchList from '../components/TeamMatchList.vue'
 import UefaHistoryChart from '../components/UefaHistoryChart.vue'
 import { formatRank } from '../utils/ranking'
-import { FORM_ICONS, formTooltip, formTotals } from '../utils/teamForm.js'
+import { formTotals } from '../utils/teamForm.js'
 
 const props = defineProps({
   id: { type: [String, Number], required: true }
@@ -151,77 +139,7 @@ onMounted(load)
   gap: 12px;
 }
 
-.form-chips {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 6px;
-  padding: 0;
-  list-style: none;
-}
-
-.form-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  font: inherit;
-  font-weight: 800;
-  color: #fff;
-  cursor: default;
-}
-
-.form-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Info-bulle : au survol, ou au toucher / clavier (focus). */
-.form-chip::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(320px, 80vw);
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--pitch-900);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 500;
-  white-space: normal;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s;
-  z-index: 10;
-}
-
-.form-chips li:first-child .form-chip::after {
-  left: 0;
-  transform: none;
-}
-
-.form-chip:hover::after,
-.form-chip:focus::after {
-  opacity: 1;
-}
-
-.form-W {
-  background: #16a34a;
-}
-
-.form-D {
-  background: #9ca3af;
-}
-
-.form-L {
-  background: #dc2626;
+.hero-form {
+  margin-bottom: 6px;
 }
 </style>

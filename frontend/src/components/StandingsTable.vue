@@ -16,6 +16,7 @@
             <th>BC</th>
             <th>DIFF</th>
             <th v-if="!pointsFirst">PTS</th>
+            <th v-if="forms" title="5 derniers matchs, toutes compétitions confondues (le plus récent à droite)">Forme</th>
             <template v-if="projected">
               <th title="Matchs restant à jouer">RES</th>
               <th title="Points actuels + moyenne de points par match × matchs restants">PROJ.</th>
@@ -59,6 +60,9 @@
             <td>{{ row.goalsAgainst }}</td>
             <td :class="row.goalDifference > 0 ? 'diff-pos' : row.goalDifference < 0 ? 'diff-neg' : ''">{{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}</td>
             <td v-if="!pointsFirst"><span class="pts-pill">{{ row.points }}</span></td>
+            <td v-if="forms">
+              <FormChips v-if="forms[row.teamId]" :form="forms[row.teamId]" :team-name="row.teamName" small />
+            </td>
             <template v-if="projected">
               <td>{{ row.remaining }}</td>
               <td>
@@ -107,6 +111,7 @@
 import { computed } from 'vue'
 import TeamLogo from './TeamLogo.vue'
 import FlagIcon from './FlagIcon.vue'
+import FormChips from './FormChips.vue'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -141,7 +146,10 @@ const props = defineProps({
   projected: { type: Boolean, default: false },
   // Ids des equipes dont la place ne peut plus changer (cf. utils/lockedRanks) : rang cadenasse
   // et ligne estompee. Calcule par l'ecran appelant, seul a connaitre les matchs restants.
-  lockedTeamIds: { type: Set, default: null }
+  lockedTeamIds: { type: Set, default: null },
+  // Formes par id d'equipe (cf. useTeamForms) : ajoute la colonne Forme. Null pour une saison
+  // terminee, ou la forme actuelle des equipes n'aurait pas de sens.
+  forms: { type: Object, default: null }
 })
 
 function isLocked(row) {

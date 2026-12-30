@@ -6,7 +6,8 @@
 
   <LoadStatus :loading="loading && !loaded" :error="loadError" @retry="load" />
 
-  <table v-if="upcoming.length">
+  <div v-if="upcoming.length" class="table-scroll">
+  <table>
     <thead>
       <tr>
         <th>Round</th>
@@ -16,6 +17,7 @@
         <th></th>
         <th></th>
         <th>Équipe 2</th>
+        <th title="5 derniers matchs de chaque équipe, toutes compétitions confondues (le plus récent à droite)">Forme</th>
         <th>Pronostic</th>
         <th>Statut</th>
         <th></th>
@@ -38,6 +40,7 @@
             <TeamSelect v-model="edits[m.id].team2Id" :teams="sortedTeams" aria-label="Équipe extérieur" />
           </span>
         </td>
+        <td><MatchForms :match="m" :forms="forms" /></td>
         <td><PredictionBadge :prediction="predictions[m.id]" :team1-name="m.team1Name" :team2-name="m.team2Name" /></td>
         <td>
           <MatchStatusSelect
@@ -56,6 +59,7 @@
       </tr>
     </tbody>
   </table>
+  </div>
   <div v-if="dirtyMatches.length" class="bulk-save">
     <button type="button" :disabled="saving" @click="saveAll">Enregistrer tout ({{ dirtyMatches.length }})</button>
     <span class="bulk-save-hint">Entrée dans une case de score passe à la suivante.</span>
@@ -77,8 +81,10 @@ import MatchStatusSelect from './MatchStatusSelect.vue'
 import { useMatchEdits } from '../composables/useMatchEdits'
 import TeamSelect from './TeamSelect.vue'
 import StandingsImpact from './StandingsImpact.vue'
+import MatchForms from './MatchForms.vue'
 import PredictionBadge from './PredictionBadge.vue'
 import { usePredictions } from '../composables/usePredictions.js'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import SwapHomeButton from './SwapHomeButton.vue'
 import { isDecided } from '../utils/matchEdit.js'
 
@@ -113,6 +119,8 @@ const upcoming = computed(() => {
 
 // Pronostics maison (championnat uniquement).
 const { predictions, loadPredictions } = usePredictions()
+// Forme des deux equipes, a cote du pronostic.
+const { forms, loadMatchForms } = useTeamForms()
 
 const { edits, error, saving, resetEdits, dirtyMatches, rowClass, saveMatch, saveAll, deleteMatch, impact, dismissImpact } = useMatchEdits({
   teams,
@@ -130,6 +138,7 @@ function load() {
     teams.value = teamList
     resetEdits(matches.value)
     void loadPredictions(matches.value)
+    void loadMatchForms(upcoming.value)
   })
 }
 

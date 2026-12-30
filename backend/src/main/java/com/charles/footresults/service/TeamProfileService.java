@@ -13,8 +13,14 @@ import com.charles.footresults.repository.TeamRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,10 +84,36 @@ public class TeamProfileService {
                 TeamDto.from(team),
                 leagueStanding(matches, teamId),
                 uefaStanding(teamId),
-                played.stream().limit(FORM_SIZE).map(m -> formMatch(m, teamId)).toList(),
+                form(played, teamId),
                 streak(results),
                 played.stream().limit(RECENT_SIZE).map(MatchDto::from).toList(),
                 upcoming.stream().map(MatchDto::from).toList());
+    }
+
+    /**
+     * Forme de plusieurs equipes en une requete (classements, matchs a venir) : memes matchs et
+     * meme ordre que la fiche club. Une equipe sans match joue a une liste vide.
+     */
+    public Map<Long, List<TeamProfileDto.FormMatch>> forms(Collection<Long> teamIds) {
+        Map<Long, List<Match>> playedByTeam = new LinkedHashMap<>();
+        teamIds.forEach(id -> playedByTeam.put(id, new ArrayList<>()));
+        if (playedByTeam.isEmpty()) {
+            return Map.of();
+        }
+        matchRepository.findPlayedByTeams(playedByTeam.keySet()).stream()
+                .sorted(CHRONOLOGICAL.reversed())
+                .forEach(m -> Stream.of(m.getTeam1().getId(), m.getTeam2().getId())
+                        .map(playedByTeam::get)
+                        .filter(Objects::nonNull)
+                        .forEach(list -> list.add(m)));
+        Map<Long, List<TeamProfileDto.FormMatch>> forms = new LinkedHashMap<>();
+        playedByTeam.forEach((id, played) -> forms.put(id, form(played, id)));
+        return forms;
+    }
+
+    /** Forme : les FORM_SIZE derniers matchs, depuis les matchs joues tries du plus recent au plus ancien. */
+    private static List<TeamProfileDto.FormMatch> form(List<Match> played, Long teamId) {
+        return played.stream().limit(FORM_SIZE).map(m -> formMatch(m, teamId)).toList();
     }
 
     static boolean isPlayed(Match m) {

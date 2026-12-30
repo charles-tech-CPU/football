@@ -3,6 +3,7 @@ package com.charles.footresults.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.charles.footresults.domain.Competition;
@@ -20,7 +21,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -93,6 +96,32 @@ class TeamProfileServiceTest {
         assertThat(profile.streak()).isEqualTo(new TeamProfileDto.Streak("W", 2, 2));
         assertThat(profile.recentMatches()).hasSize(6);
         assertThat(profile.recentMatches().get(0).date()).isEqualTo(date(25));
+    }
+
+    @Test
+    void formesGroupeesIdentiquesACellesDesFichesClub() {
+        Match[] matches = {
+            played(ligue1, date(10), psg, om, 3, 1),
+            played(ldc, date(12), om, psg, 0, 2),
+            played(ligue1, date(15), psg, om, 0, 1),
+            played(ligue1, date(20), om, psg, 1, 1),
+            played(ligue1, date(25), psg, om, 1, 0),
+            played(ligue1Ancienne, date(1), psg, om, 0, 0)
+        };
+        givenMatches(matches);
+        when(matchRepository.findPlayedByTeams(Set.of(1L, 2L, 3L))).thenReturn(List.of(matches));
+
+        Map<Long, List<TeamProfileDto.FormMatch>> forms = teamProfileService.forms(List.of(1L, 2L, 3L));
+
+        assertThat(forms.get(1L)).isEqualTo(teamProfileService.profile(1L).form());
+        assertThat(forms.get(2L)).extracting(TeamProfileDto.FormMatch::result).containsExactly("L", "D", "W", "L", "L");
+        assertThat(forms.get(3L)).isEmpty();
+    }
+
+    @Test
+    void formesSansEquipeAucuneRequete() {
+        assertThat(teamProfileService.forms(List.of())).isEmpty();
+        verifyNoInteractions(matchRepository);
     }
 
     @Test

@@ -20,6 +20,7 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -100,6 +101,12 @@ public class TeamController {
     @GetMapping("/duplicates")
     public List<TeamDuplicateDto> duplicates() {
         return teamDuplicateService.findDuplicates();
+    }
+
+    /** GET /api/teams/forms?teamIds=1,2 : 5 derniers matchs de chaque equipe, du plus recent au plus ancien. */
+    @GetMapping("/forms")
+    public Map<Long, List<TeamProfileDto.FormMatch>> forms(@RequestParam List<Long> teamIds) {
+        return teamProfileService.forms(teamIds);
     }
 
     @GetMapping("/{id}")

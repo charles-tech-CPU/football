@@ -30,6 +30,7 @@
         :rows="leaguePhaseStandings"
         :show-base-legend="false"
         :show-flags="true"
+        :forms="competition.closedAt ? null : forms"
         :rank-bands="[{ count: 8, class: 'standing-blue' }, { count: 16, class: 'standing-green' }]"
       />
       <ul v-if="leaguePhaseStandings.length" class="standings-legend">
@@ -83,6 +84,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '../services/api'
 import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import CupBracket from '../components/CupBracket.vue'
 import StandingsTable from '../components/StandingsTable.vue'
 import ResultsGrid from '../components/ResultsGrid.vue'
@@ -95,6 +97,7 @@ const props = defineProps({
 const competition = ref(null)
 const activeTab = ref('classement')
 const leaguePhaseStandings = ref([])
+const { forms, loadForms } = useTeamForms()
 
 const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger la compétition.')
 const notFound = computed(() => loaded.value && !loadError.value && !competition.value)
@@ -107,6 +110,7 @@ function load() {
     leaguePhaseStandings.value = competition.value
       ? await api.getStandings(competition.value.id, 'PHASE DE LIGUE')
       : []
+    void loadForms(competition.value?.closedAt ? [] : leaguePhaseStandings.value.map(r => r.teamId))
   })
 }
 

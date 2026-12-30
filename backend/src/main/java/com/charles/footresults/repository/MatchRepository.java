@@ -5,6 +5,7 @@ import com.charles.footresults.domain.Match;
 import com.charles.footresults.domain.MatchStatus;
 import com.charles.footresults.dto.MatchProgressRow;
 import com.charles.footresults.dto.TeamPairCount;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +37,12 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     List<MatchProgressRow> findProgressRows(@Param("types") List<CompetitionType> types);
 
     List<Match> findByTeam1_IdOrTeam2_IdOrderByDateDesc(Long team1Id, Long team2Id);
+
+    /** Matchs joues (2 scores saisis) de ces equipes, equipes et competition chargees (formes, cf. TeamProfileService). */
+    @Query("SELECT m FROM Match m JOIN FETCH m.competition JOIN FETCH m.team1 JOIN FETCH m.team2 "
+            + "WHERE (m.team1.id IN :teamIds OR m.team2.id IN :teamIds) "
+            + "AND m.score1 IS NOT NULL AND m.score2 IS NOT NULL")
+    List<Match> findPlayedByTeams(@Param("teamIds") Collection<Long> teamIds);
 
     /** Matchs d'une equipe, toutes competitions (suppression d'une equipe, cf. TeamService.delete). */
     long countByTeam1_IdOrTeam2_Id(Long team1Id, Long team2Id);

@@ -93,6 +93,7 @@
           :show-flags="true"
           :show-logos="false"
           :points-first="true"
+          :forms="isCurrent ? forms : null"
           :show-base-legend="false"
           :group-row-classes="(groupName, rows) => internationalRowClasses(comp.code, groupName, rows)"
         />
@@ -126,6 +127,7 @@ import InternationalResults from '../components/InternationalResults.vue'
 import InternationalNav from '../components/InternationalNav.vue'
 import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import { apiErrorMessage } from '../utils/apiError'
 import InternationalBilan from '../components/InternationalBilan.vue'
 import InternationalKnockoutRounds from '../components/InternationalKnockoutRounds.vue'
@@ -156,6 +158,11 @@ const active = computed(() => locateCompetition(families.value, selectedId.value
 const comp = computed(() => active.value?.phase.competition ?? null)
 // Edition de la saison en cours : barrages et phases finales saisissables (pas les archives).
 const isCurrent = computed(() => comp.value != null && comp.value.season === currentSeason.value)
+// Colonne Forme du classement affiche, rechargee avec lui.
+const { forms, loadForms } = useTeamForms()
+watch(() => (isCurrent.value ? standingsByCompetition.value[comp.value.id] : null), rows => {
+  void loadForms((rows ?? []).map(r => r.teamId))
+})
 const outOfGroupMatches = computed(() => {
   if (!comp.value) return []
   const matches = matchesByCompetition.value[comp.value.id] ?? []

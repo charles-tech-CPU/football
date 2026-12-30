@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formScoreLine, formTooltip, formTotals } from './teamForm.js'
+import { formScoreLine, formTooltip, formTotals, inChronologicalOrder } from './teamForm.js'
 
 const homeWin = { result: 'W', goalsFor: 2, goalsAgainst: 1, home: true, opponentName: 'OM', date: '2026-10-18', competitionName: 'Ligue 1' }
 const awayDraw = {
@@ -20,6 +20,12 @@ describe('teamForm', () => {
   it('info-bulle sans date manquante', () => {
     expect(formTooltip(homeWin, 'PSG')).toMatch(/^Victoire · .+ · Ligue 1 · PSG 2-1 OM$/)
     expect(formTooltip(awayDraw, 'PSG')).toBe('Nul · Coupe de France · Lens 1-1 PSG (t.a.b. 3-4)')
+  })
+
+  it('ordre chronologique sans modifier la forme reçue', () => {
+    const form = [homeWin, awayDraw]
+    expect(inChronologicalOrder(form)).toEqual([awayDraw, homeWin])
+    expect(form).toEqual([homeWin, awayDraw])
   })
 
   it('totaux de la forme', () => {

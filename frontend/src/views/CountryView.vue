@@ -89,6 +89,7 @@
           <div v-for="(phase, pi) in malteBlocks" :key="`malte-phase-${pi}`" class="standings-group">
             <h2>{{ phase.regular.label }}</h2>
             <StandingsTable
+              :forms="standingsForms"
               :rows="phase.regular.rows"
               :team-statuses="teamStatusMap"
               :show-base-legend="false"
@@ -97,6 +98,7 @@
 
             <h2>{{ phase.top.label }}</h2>
             <StandingsTable
+              :forms="standingsForms"
               :rows="phase.top.rows"
               :team-statuses="teamStatusMap"
               :show-base-legend="false"
@@ -105,6 +107,7 @@
 
             <h2>{{ phase.bottom.label }}</h2>
             <StandingsTable
+              :forms="standingsForms"
               :rows="phase.bottom.rows"
               :team-statuses="teamStatusMap"
               :show-base-legend="false"
@@ -141,6 +144,7 @@
             « Places possibles » = fourchette encore mathématiquement atteignable (🔒 = position définitive).
           </p>
           <StandingsTable
+            :forms="standingsForms"
             :rows="mainStandingsRows"
             :projected="projectionActive"
             :team-statuses="teamStatusMap"
@@ -160,6 +164,7 @@
             <div v-for="(grp, gi) in realGroupStandings" :key="`grp-${gi}`" class="standings-group">
               <h2>{{ grp.label }}</h2>
               <StandingsTable
+                :forms="standingsForms"
                 :rows="grp.rows"
                 :team-statuses="teamStatusMap"
                 :show-base-legend="false"
@@ -318,6 +323,7 @@ import api from '../services/api'
 import FlagIcon from '../components/FlagIcon.vue'
 import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import StandingsTable from '../components/StandingsTable.vue'
 import CompetitionMatches from '../components/CompetitionMatches.vue'
 import UpcomingMatches from '../components/UpcomingMatches.vue'
@@ -341,6 +347,9 @@ const league = ref(null)
 const cup = ref(null)
 const standings = ref([])
 const teamStatusMap = ref({})
+// Colonne Forme du classement, sauf championnat cloture (cf. StandingsTable).
+const { forms, loadForms } = useTeamForms()
+const standingsForms = computed(() => (league.value?.closedAt ? null : forms.value))
 const { loading, error: loadError, loaded, run } = useLoader('Impossible de charger les compétitions de ce pays.')
 // Echec d'enregistrement des places / statuts / groupes, et du classement projete.
 const settingsError = ref('')
@@ -1106,6 +1115,7 @@ async function fetchCountry() {
     }
     leagueMatchCount.value = counts
     standings.value = standingsList
+    void loadForms(league.value.closedAt ? [] : standingsList.map(r => r.teamId))
     rawMatches.value = matchList.filter(m => !isPlayoffMatch(m))
     hasPlayoffs.value = matchList.some(isPlayoffMatch)
     drawPending.value = matchList.length === 0

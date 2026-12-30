@@ -48,6 +48,8 @@ export default {
   updateTeam: (id, payload) => api.put(`/teams/${id}`, payload).then(r => r.data),
   deleteTeam: (id) => api.delete(`/teams/${id}`),
   getTeamProfile: (id) => api.get(`/teams/${id}/profile`).then(r => r.data),
+  // Forme (5 derniers matchs) de plusieurs equipes en un appel : { idEquipe: [matchs] }.
+  getTeamForms: (teamIds) => api.get('/teams/forms', { params: { teamIds: teamIds.join(',') } }).then(r => r.data),
   getHeadToHeadBetween: (id, opponentId) =>
     api.get(`/teams/${id}/head-to-head`, { params: { opponentId } }).then(r => r.data),
   uploadTeamLogo: (id, file) => {

@@ -1,6 +1,6 @@
 import { formatShortDate } from './format.js'
 
-// Forme d'un club (fiche club) : icone, libelle et info-bulle de chaque match, totaux de buts.
+// Forme d'un club (fiche club, classements, matchs a venir) : icone, libelle et info-bulle de chaque match, totaux de buts.
 
 export const FORM_ICONS = { W: '✓', D: '=', L: '✗' }
 export const FORM_WORDS = { W: 'Victoire', D: 'Nul', L: 'Défaite' }
@@ -22,6 +22,11 @@ export function formTooltip(f, teamName) {
   return [FORM_WORDS[f.result], formatShortDate(f.date), f.competitionName, formScoreLine(f, teamName)]
     .filter(Boolean)
     .join(' · ')
+}
+
+// L'API donne la forme du plus recent au plus ancien : ordre inverse, sans toucher a l'original.
+export function inChronologicalOrder(form) {
+  return form.toReversed()
 }
 
 // Bilan des matchs de la forme : victoires / nuls / defaites et buts marques / encaisses.

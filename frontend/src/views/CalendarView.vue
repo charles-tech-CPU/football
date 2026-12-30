@@ -37,6 +37,7 @@
         <th></th>
         <th></th>
         <th>Équipe 2</th>
+        <th title="5 derniers matchs de chaque équipe, toutes compétitions confondues (le plus récent à droite)">Forme</th>
         <th>Pronostic</th>
         <th>Statut</th>
         <th></th>
@@ -75,6 +76,7 @@
             <TeamSelect v-model="edits[m.id].team2Id" :teams="teamOptionsFor(m, edits[m.id].team2Id)" aria-label="Équipe extérieur" />
           </span>
         </td>
+        <td><MatchForms :match="m" :forms="forms" /></td>
         <td><PredictionBadge :prediction="predictions[m.id]" :team1-name="m.team1Name" :team2-name="m.team2Name" /></td>
         <td>
           <MatchStatusSelect
@@ -96,7 +98,7 @@
           Tirs au but<span v-if="hasOtherLegs(m)"> (cumul {{ aggregateLabel(m) }})</span>
         </td>
         <MatchScoreCells v-model:score1="edits[m.id].penaltyScore1" v-model:score2="edits[m.id].penaltyScore2" />
-        <td colspan="4"></td>
+        <td colspan="5"></td>
       </tr>
       </template>
     </tbody>
@@ -131,8 +133,10 @@ import { penaltiesNeeded, teamOptionsFor as teamOptionsAmong } from '../utils/ma
 import { useMatchEdits } from '../composables/useMatchEdits'
 import TeamSelect from '../components/TeamSelect.vue'
 import StandingsImpact from '../components/StandingsImpact.vue'
+import MatchForms from '../components/MatchForms.vue'
 import PredictionBadge from '../components/PredictionBadge.vue'
 import { usePredictions } from '../composables/usePredictions.js'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import SwapHomeButton from '../components/SwapHomeButton.vue'
 import RivalryManager from '../components/RivalryManager.vue'
 import LoadStatus from '../components/LoadStatus.vue'
@@ -168,6 +172,8 @@ async function loadFlashscorePending() {
 
 // Pronostics maison des matchs de championnat (colonne Pronostic).
 const { predictions, loadPredictions } = usePredictions()
+// Forme des deux equipes, a cote du pronostic.
+const { forms, loadMatchForms } = useTeamForms()
 
 const matches = ref([])
 const teams = ref([])
@@ -214,6 +220,7 @@ function load() {
 
     resetEdits(matches.value)
     void loadPredictions(matches.value)
+    void loadMatchForms(matches.value)
   })
 }
 

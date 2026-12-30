@@ -35,6 +35,7 @@
           <th></th>
           <th></th>
           <th>Équipe 2</th>
+          <th title="5 derniers matchs de chaque équipe, toutes compétitions confondues (le plus récent à droite)">Forme</th>
           <th>Statut</th>
           <th></th>
         </tr>
@@ -59,6 +60,7 @@
               {{ m.team2Name }}
             </span>
           </td>
+          <td><MatchForms :match="m" :forms="forms" /></td>
           <td>
             <MatchStatusSelect
               v-model="edits[m.id].status"
@@ -95,11 +97,13 @@ import LoadStatus from '../components/LoadStatus.vue'
 import { useLoader } from '../composables/useLoader'
 import InternationalMatchCreation from '../components/InternationalMatchCreation.vue'
 import InternationalNav from '../components/InternationalNav.vue'
+import MatchForms from '../components/MatchForms.vue'
 import MatchDateTimeCells from '../components/MatchDateTimeCells.vue'
 import MatchScoreCells from '../components/MatchScoreCells.vue'
 import MatchStatusSelect from '../components/MatchStatusSelect.vue'
 import StandingsImpact from '../components/StandingsImpact.vue'
 import { useMatchEdits } from '../composables/useMatchEdits'
+import { useTeamForms } from '../composables/useTeamForms.js'
 import { isPlayed } from '../utils/matchEdit.js'
 import { CONFEDERATIONS, confederationForCompetitionCode, confederationBadgeClass } from '../utils/confederations'
 
@@ -119,10 +123,14 @@ const filteredMatches = computed(() => {
 // Equipes non modifiables ici (selections nationales) : pas de liste de clubs a proposer.
 const { edits, error, resetEdits, rowClass, saveMatch, impact, dismissImpact } = useMatchEdits({ reload: reloadKeepingOrder })
 
+const { forms, loadMatchForms } = useTeamForms()
+
 // Matchs joues : dans l'onglet Resultats des classements internationaux, plus ici.
 async function fetchUpcoming() {
   allMatches.value = await api.getInternationalMatches()
-  return allMatches.value.filter(m => !isPlayed(m))
+  const upcoming = allMatches.value.filter(m => !isPlayed(m))
+  void loadMatchForms(upcoming)
+  return upcoming
 }
 
 function load() {
