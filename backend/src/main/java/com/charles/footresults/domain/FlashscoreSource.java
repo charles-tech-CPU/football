@@ -26,4 +26,12 @@ public class FlashscoreSource {
 
     @Column(nullable = false)
     private boolean enabled = true;
+
+    /** Groupe de phase 2 a ne pas importer (texte contenu dans son nom, sans accents ni casse) ; null = aucun. */
+    @Column(name = "ignored_group", length = 80)
+    private String ignoredGroup;
+
+    /** Journees de la saison reguliere, si la phase 2 repart a "Journée 1" sur FlashScore ; null sinon. */
+    @Column(name = "regular_rounds")
+    private Integer regularRounds;
 }

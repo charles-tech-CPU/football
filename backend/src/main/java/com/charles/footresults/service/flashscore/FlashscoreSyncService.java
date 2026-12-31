@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       dans l'ecran "Mises a jour FlashScore" ; une proposition refusee n'est pas reproposee ;
  *   <li>reporte sur FlashScore : statut POSTPONED, date videe ; de nouveau programme : SCHEDULED ;
  *   <li>match absent de l'appli : cree seulement si les deux clubs sont reconnus avec certitude et
- *       la journee connue (championnat, phase de ligue des coupes d'Europe), sinon signale.
+ *       la journee connue (championnat, phase de ligue des coupes d'Europe), sinon signale ; une
+ *       affiche deja au calendrier n'est recreee que pour un tour suivant (championnat a 3 ou 4 tours).
  * </ul>
  */
 @Service
@@ -247,10 +249,10 @@ public class FlashscoreSyncService {
             return;
         }
         // Meme affiche deja au calendrier (autre journee, numerotation differente) : on ne cree pas
-        // de doublon, l'utilisateur tranche.
+        // de doublon, l'utilisateur tranche. Sauf si c'est un tour suivant du championnat.
         Optional<Match> samePair =
                 ctx.matches.stream().filter(m -> samePair(m, home, away)).findFirst();
-        if (samePair.isPresent()) {
+        if (samePair.isPresent() && !ctx.isNextLeg(home, away, round)) {
             log(
                     ctx,
                     "NOT_CREATED",
@@ -334,6 +336,19 @@ public class FlashscoreSyncService {
         return m.getTeam1().getId().equals(home.getId()) && m.getTeam2().getId().equals(away.getId());
     }
 
+    private static boolean plays(Match m, Team team) {
+        return m.getTeam1().getId().equals(team.getId()) || m.getTeam2().getId().equals(team.getId());
+    }
+
+    private static boolean isLeagueRound(String label) {
+        return LEAGUE_ROUND.matcher(nullToEmpty(label)).matches();
+    }
+
+    /** "J13" -> 13. */
+    private static int leagueRound(String label) {
+        return Integer.parseInt(label.substring(1));
+    }
+
     /** Libelle de tour de l'appli : "J13" en championnat, phase de ligue en coupe d'Europe. */
     static String roundLabel(Competition competition, String flashscoreRound) {
         Integer n = FlashscoreParser.roundNumber(flashscoreRound);
@@ -404,6 +419,9 @@ public class FlashscoreSyncService {
         final Map<String, FlashscoreTeamLink> links = new LinkedHashMap<>();
         final Set<Long> linkedTeams = new HashSet<>();
         final Set<String> reportedUnknown = new HashSet<>();
+        /** Derniere journee de chaque club avant cet import. */
+        final Map<Long, Integer> lastRounds = new HashMap<>();
+
         int updated;
         int created;
         int proposed;
@@ -417,6 +435,11 @@ public class FlashscoreSyncService {
             for (Match m : matches) {
                 teams.putIfAbsent(m.getTeam1().getId(), m.getTeam1());
                 teams.putIfAbsent(m.getTeam2().getId(), m.getTeam2());
+                if (isLeagueRound(m.getRoundLabel())) {
+                    int round = leagueRound(m.getRoundLabel());
+                    lastRounds.merge(m.getTeam1().getId(), round, Math::max);
+                    lastRounds.merge(m.getTeam2().getId(), round, Math::max);
+                }
             }
             for (TeamCompetitionStatus s : statusRepository.findByCompetitionId(competition.getId())) {
                 teams.putIfAbsent(s.getTeam().getId(), s.getTeam());
@@ -426,6 +449,24 @@ public class FlashscoreSyncService {
                 links.put(l.getFlashscoreId(), l);
                 linkedTeams.add(l.getTeam().getId());
             }
+        }
+
+        /**
+         * Affiche rejouee lors d'un tour suivant (Macedoine, Suisse...) : les deux clubs n'ont aucun
+         * match a cette journee, et le calendrier d'au moins l'un des deux s'arrete avant. Ecarte les
+         * affiches inversees ou renumerotees, et la saison suivante deja en ligne sur FlashScore.
+         */
+        boolean isNextLeg(Team home, Team away, String round) {
+            if (!isLeagueRound(round)) {
+                return false;
+            }
+            int number = leagueRound(round);
+            boolean beyondCalendar = lastRounds.getOrDefault(home.getId(), 0) < number
+                    || lastRounds.getOrDefault(away.getId(), 0) < number;
+            return beyondCalendar
+                    && matches.stream()
+                            .filter(m -> round.equalsIgnoreCase(m.getRoundLabel()))
+                            .noneMatch(m -> plays(m, home) || plays(m, away));
         }
 
         /** Club de l'appli pour un club FlashScore ; null (et signale une fois) s'il n'est pas reconnu. */

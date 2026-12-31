@@ -12,11 +12,13 @@ import java.util.regex.Pattern;
 /**
  * Lecture des matchs d'une page publique "calendrier" de FlashScore. La page embarque ses donnees
  * dans un format texte maison : des enregistrements separes par "~", des champs "CLE÷valeur"
- * separes par "¬" ; un match commence par "AA÷". Aucun JavaScript n'est execute.
+ * separes par "¬" ; un match commence par "AA÷", un bloc de matchs (competition, groupe) par "ZA÷".
+ * Aucun JavaScript n'est execute.
  */
 public final class FlashscoreParser {
 
-    private static final Pattern EVENT_START = Pattern.compile("~AA÷");
+    private static final Pattern RECORD_START = Pattern.compile("~(?:AA|ZA)÷");
+    private static final String GROUP_SEPARATOR = " - ";
     private static final Pattern ROUND_NUMBER =
             Pattern.compile("^journ(?:é|e)e\\s+(\\d+)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
@@ -25,19 +27,31 @@ public final class FlashscoreParser {
     /** Matchs de la page, sans doublon (une page repete certains matchs dans plusieurs blocs). */
     public static List<FlashscoreEvent> parse(String html) {
         Map<String, FlashscoreEvent> events = new LinkedHashMap<>();
-        Matcher m = EVENT_START.matcher(html);
+        Matcher m = RECORD_START.matcher(html);
         List<Integer> starts = new ArrayList<>();
         while (m.find()) {
             starts.add(m.start() + 1);
         }
+        String group = null;
         for (int start : starts) {
             int end = endOfRecord(html, start);
-            FlashscoreEvent e = toEvent(fields(html.substring(start, end)));
+            Map<String, String> fields = fields(html.substring(start, end));
+            if (fields.containsKey("ZA")) {
+                group = groupOf(fields.get("ZA"));
+                continue;
+            }
+            FlashscoreEvent e = toEvent(fields, group);
             if (e != null) {
                 events.putIfAbsent(e.id(), e);
             }
         }
         return new ArrayList<>(events.values());
+    }
+
+    /** "MOLDAVIE: Super Liga - Groupe Relégation" -> "Groupe Relégation" ; null sans groupe. */
+    private static String groupOf(String title) {
+        int sep = title.indexOf(GROUP_SEPARATOR);
+        return sep < 0 ? null : title.substring(sep + GROUP_SEPARATOR.length()).trim();
     }
 
     private static int endOfRecord(String html, int start) {
@@ -62,7 +76,7 @@ public final class FlashscoreParser {
         return fields;
     }
 
-    private static FlashscoreEvent toEvent(Map<String, String> f) {
+    private static FlashscoreEvent toEvent(Map<String, String> f, String group) {
         String id = f.get("AA");
         if (isBlank(id)
                 || isBlank(f.get("PX"))
@@ -76,6 +90,7 @@ public final class FlashscoreParser {
                 epoch(f.get("AD")),
                 f.get("AB"),
                 f.get("AC"),
+                group,
                 f.get("ER"),
                 f.get("PX"),
                 f.get("AE"),

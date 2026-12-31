@@ -11,6 +11,8 @@ import java.time.ZoneId;
  * @param kickoff coup d'envoi (champ AD, secondes UTC) ; null si absent
  * @param stageType AB : 1 a venir, 2 en cours, 3 termine
  * @param stage AC : detail du statut (4 reporte, 5 annule...)
+ * @param group groupe de phase 2 du bloc (ZA "MOLDAVIE: Super Liga - Groupe Relégation" -> "Groupe
+ *     Relégation") ; null en saison reguliere
  * @param round ER : "Journée 13", "Finale"...
  * @param homeId PX : identifiant FlashScore du club qui recoit
  * @param homeName AE
@@ -22,6 +24,7 @@ public record FlashscoreEvent(
         Instant kickoff,
         String stageType,
         String stage,
+        String group,
         String round,
         String homeId,
         String homeName,
@@ -32,6 +35,11 @@ public record FlashscoreEvent(
 
     /** Codes AC observes chez FlashScore : 4 = reporte ; 5 annule, 36 interrompu, 37 abandonne. */
     static final String STAGE_POSTPONED = "4";
+
+    /** Le meme match, sous un autre libelle de journee. */
+    FlashscoreEvent withRound(String newRound) {
+        return new FlashscoreEvent(id, kickoff, stageType, stage, group, newRound, homeId, homeName, awayId, awayName);
+    }
 
     public boolean postponed() {
         return STAGE_POSTPONED.equals(stage);

@@ -203,7 +203,8 @@ public class FlashscoreImportService {
                 log(run, "PAGE_ERROR", competition, "Aucun match lu sur " + url + " (format de page change ?)");
                 return;
             }
-            FlashscoreSyncService.Counts counts = syncService.sync(competition, events, run.getId());
+            FlashscoreSyncService.Counts counts =
+                    syncService.sync(competition, selectPhase(source, events), run.getId());
             run.setPagesOk(run.getPagesOk() + 1);
             run.setUpdated(run.getUpdated() + counts.updated());
             run.setCreated(run.getCreated() + counts.created());
@@ -218,6 +219,32 @@ public class FlashscoreImportService {
             LOG.warn("Page FlashScore en echec : {}", url, e);
             log(run, "PAGE_ERROR", competition, "Echec de lecture de " + url + " : " + e.getMessage());
         }
+    }
+
+    /**
+     * Championnat scinde (cf. V142) : sans les matchs du groupe de phase 2 a ignorer, et avec les
+     * journees de l'autre groupe numerotees a la suite de la saison reguliere (Journée 1 -> 22), sauf
+     * si FlashScore poursuit deja la numerotation.
+     */
+    static List<FlashscoreEvent> selectPhase(FlashscoreSource source, List<FlashscoreEvent> events) {
+        return events.stream()
+                .filter(e -> !isIgnored(source.getIgnoredGroup(), e.group()))
+                .map(e -> renumber(source.getRegularRounds(), e))
+                .toList();
+    }
+
+    private static boolean isIgnored(String ignoredGroup, String group) {
+        return ignoredGroup != null
+                && group != null
+                && TeamNameMatcher.normalize(group).contains(TeamNameMatcher.normalize(ignoredGroup));
+    }
+
+    private static FlashscoreEvent renumber(Integer regularRounds, FlashscoreEvent e) {
+        Integer round = FlashscoreParser.roundNumber(e.round());
+        if (regularRounds == null || e.group() == null || round == null || round > regularRounds) {
+            return e;
+        }
+        return e.withRound("Journée " + (regularRounds + round));
     }
 
     /** Pause entre deux pages (pas de rafale de requetes) ; false si le fil est interrompu. */

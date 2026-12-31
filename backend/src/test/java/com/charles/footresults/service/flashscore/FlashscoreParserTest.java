@@ -32,6 +32,18 @@ class FlashscoreParserTest {
     }
 
     @Test
+    void litLeGroupeDePhase2() {
+        String page = "`SA÷1¬~ZA÷MOLDAVIE: Super Liga¬"
+                + "~AA÷regular1¬AB÷3¬AC÷3¬ER÷Journée 21¬PX÷a¬AE÷Zimbru¬PY÷b¬AF÷Petrocub¬"
+                + "~ZA÷MOLDAVIE: Super Liga - Groupe Relégation¬"
+                + "~AA÷releg001¬AB÷1¬AC÷1¬ER÷Journée 1¬PX÷c¬AE÷Oguzsport¬PY÷d¬AF÷Real Sireti¬`";
+
+        assertThat(FlashscoreParser.parse(page))
+                .extracting(FlashscoreEvent::group)
+                .containsExactly(null, "Groupe Relégation");
+    }
+
+    @Test
     void pageSansDonnees() {
         assertThat(FlashscoreParser.parse("<html>rien</html>")).isEmpty();
     }

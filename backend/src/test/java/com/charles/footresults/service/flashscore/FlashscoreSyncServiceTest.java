@@ -285,9 +285,65 @@ class FlashscoreSyncServiceTest {
     }
 
     @Test
+    void afficheRejoueeLorsDUnTourSuivantCreee() {
+        matches.add(playedMatch("J1", psg, om));
+        matches.add(playedMatch("J18", om, psg));
+
+        FlashscoreSyncService.Counts counts = service.sync(
+                ligue1,
+                List.of(
+                        event("t1", "fs-psg", "fs-om", "Journée 19", "1", kickoff(2, 13, 17, 0)),
+                        event("t2", "fs-om", "fs-psg", "Journée 28", "1", kickoff(4, 24, 17, 0))),
+                1L);
+
+        assertThat(counts.created()).isEqualTo(2);
+        assertThat(matchLinks.get("t1").getMatch().getRoundLabel()).isEqualTo("J19");
+        assertThat(matchLinks.get("t2").getMatch().getRoundLabel()).isEqualTo("J28");
+        assertThat(logs).extracting(FlashscoreLog::getKind).containsOnly("CREATED");
+    }
+
+    @Test
+    void tourSuivantCompletePourUnClubAssocieApresCoup() {
+        // PSG a deja tout son calendrier ; Lens, associe apres coup, s'arrete a la J18.
+        link("fs-lens", lens);
+        matches.add(playedMatch("J1", psg, lens));
+        match("J20", psg, om, LocalDate.of(2027, 2, 20), null);
+
+        FlashscoreSyncService.Counts counts = service.sync(
+                ligue1, List.of(event("t3", "fs-psg", "fs-lens", "Journée 19", "1", kickoff(2, 13, 17, 0))), 1L);
+
+        assertThat(counts.created()).isEqualTo(1);
+    }
+
+    @Test
+    void saisonSuivanteDejaEnLigneNonMelangeeALaSaisonEnCours() {
+        // La page affiche deja la saison d'apres : memes affiches, journees reparties a 1.
+        matches.add(playedMatch("J1", om, psg));
+        matches.add(playedMatch("J2", psg, om));
+
+        FlashscoreSyncService.Counts counts = service.sync(
+                ligue1, List.of(event("t4", "fs-psg", "fs-om", "Journée 1", "1", kickoff(3, 13, 17, 0))), 1L);
+
+        assertThat(counts.created()).isZero();
+        assertThat(logs).extracting(FlashscoreLog::getKind).containsExactly("NOT_CREATED");
+    }
+
+    @Test
+    void afficheInverseeNonDupliquee() {
+        // Domicile / exterieur inverse entre l'appli et FlashScore : la journee est deja prise.
+        matches.add(playedMatch("J1", psg, om));
+        match("J23", om, psg, LocalDate.of(2027, 3, 6), null);
+
+        FlashscoreSyncService.Counts counts = service.sync(
+                ligue1, List.of(event("t5", "fs-psg", "fs-om", "Journée 23", "1", kickoff(3, 6, 17, 0))), 1L);
+
+        assertThat(counts.created()).isZero();
+    }
+
+    @Test
     void matchTermineOuPasseJamaisCree() {
         FlashscoreEvent finished = new FlashscoreEvent(
-                "e4", kickoff(12, 20, 20, 0), "3", "3", "Journée 14", "fs-psg", "PSG", "fs-om", "Marseille");
+                "e4", kickoff(12, 20, 20, 0), "3", "3", null, "Journée 14", "fs-psg", "PSG", "fs-om", "Marseille");
         FlashscoreEvent past = event("e5", "fs-om", "fs-psg", "Journée 2", "1", kickoff(9, 1, 20, 0));
 
         FlashscoreSyncService.Counts counts = service.sync(ligue1, List.of(finished, past), 1L);
@@ -380,7 +436,7 @@ class FlashscoreSyncServiceTest {
             Instant kickoff,
             String homeName,
             String awayName) {
-        return new FlashscoreEvent(id, kickoff, "1", stage, round, home, homeName, away, awayName);
+        return new FlashscoreEvent(id, kickoff, "1", stage, null, round, home, homeName, away, awayName);
     }
 
     private static Team team(Long id, String name) {
